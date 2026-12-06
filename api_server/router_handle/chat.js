@@ -97,7 +97,17 @@ export const getMessage = async (req, res) => {
   try {
     // 1. 从请求体中获取需要获取的会话信息
     const { session_id } = req.query;
-    // 2. 查询会话中的所有消息
+    // 2. 查询会话中的所有消息（仅会话双方可读）
+    const [sessionRows] = await db.query(
+      `select user1_id, user2_id from chat_sessions where id = ?`,
+      [session_id],
+    );
+    const session = sessionRows[0];
+    if (!session) return res.cc("会话不存在");
+    if (session.user1_id !== req.auth.id && session.user2_id !== req.auth.id) {
+      return res.cc("无权查看该会话");
+    }
+
     const [rows] = await db.query(
       `select * from chat_message_full_view where session_id = ? order by created_at asc`,
       [session_id],
@@ -137,6 +147,11 @@ export const senderMessageHandler = async (req, res) => {
     const session = sessionRows[0];
 
     if (!session) return res.cc("会话不存在");
+
+    // 安全校验：仅会话双方可发送消息
+    if (session.user1_id !== sender_id && session.user2_id !== sender_id) {
+      return res.cc("无权在该会话中发送消息");
+    }
 
     // 保存消息
 

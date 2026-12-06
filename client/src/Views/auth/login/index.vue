@@ -48,7 +48,7 @@ const handleLogin = async () => {
     userStore.UserInfo(res.userInfo);
 
     // 连接WebSocket服务器
-    connectSocket(userStore.userInfo);
+    connectSocket(userStore.userInfo, userStore.token);
 
     // 从查询参数中获取 redirect 路径
     const redirect = route.query.redirect || '/';

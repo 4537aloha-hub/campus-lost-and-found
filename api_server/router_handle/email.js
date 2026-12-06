@@ -1,4 +1,5 @@
 import { sendEmailCodeService, bindEmailService, verifyEmailCodeService } from '../services/email.service.js'
+import { checkEmailRateLimit, recordEmailSent } from '../utils/emailRateLimit.js'
 
 // 发送验证码
 export const sendEmailCodeHandler = async (req, res) => {
@@ -6,16 +7,23 @@ export const sendEmailCodeHandler = async (req, res) => {
 
     if(!email) return res.cc('请输入邮箱')
 
+    // 频率限制：同邮箱 60s/次、5次/小时；同 IP 10次/小时
+    const ip = req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown'
+    const limit = checkEmailRateLimit(email, String(ip).split(',')[0].trim())
+    if (!limit.ok) return res.status(429).cc(limit.reason)
+
     try {
         await sendEmailCodeService(email, type)
+        recordEmailSent(email, String(ip).split(',')[0].trim())
         res.send(
             {
                 code: 0,
-                msg: '发送成功' 
+                msg: '发送成功'
             })
     } catch (error) {
+        // 不在日志中输出验证码与授权码；SMTP 故障返回 502，响应体结构保持 {status,message} 兼容前端
         console.error('发送验证码失败:', error.message)
-        res.cc('发送失败，请稍后重试')
+        res.status(502).cc('邮件服务暂不可用，请稍后重试或联系管理员')
     }
 }
 

@@ -18,9 +18,18 @@ import path from 'path';
 // 全局注册中间件
 const app = express()
 
+// 经 Nginx/Cloudflare 反代时，让 req.protocol 正确识别 https（图片上传返回 URL 需要）
+app.set('trust proxy', 1)
+
 // 使用中间件
-// 配置CORS中间件 解决跨域问题
-app.use(cors())
+// 配置CORS中间件（生产环境通过 CORS_ORIGIN 限制来源，逗号分隔；未配置时保持全开放兼容本地开发）
+const allowedOrigins = process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',').map(s => s.trim()) : null
+app.use(cors(allowedOrigins ? {
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true)
+    return callback(new Error('CORS 拒绝该来源'))
+  }
+} : {}))
 // 配置JSON解析中间件 解析请求体中的JSON数据
 app.use(express.json())
 // 配置URL编码解析中间件 解析请求体中的URL编码数据
@@ -123,11 +132,18 @@ app.use(function (err, req, res, next) {
     res.cc(err)
 });
 
-const options = {
-    key: fs.readFileSync("/etc/letsencrypt/live/naruseshiroha.top/privkey.pem"),
-    cert: fs.readFileSync("/etc/letsencrypt/live/naruseshiroha.top/fullchain.pem"),
-};
-
-https.createServer(options, app).listen(3000, () => {
-    console.log("HTTPS服务器启动");
-});
+const PORT = process.env.PORT || 3000;
+const USE_HTTPS = process.env.USE_HTTPS === 'true';
+if (USE_HTTPS) {
+    const options = {
+        key: fs.readFileSync("/etc/letsencrypt/live/naruseshiroha.top/privkey.pem"),
+        cert: fs.readFileSync("/etc/letsencrypt/live/naruseshiroha.top/fullchain.pem"),
+    };
+    https.createServer(options, app).listen(PORT, () => {
+        console.log("HTTPS服务器启动");
+    });
+} else {
+    app.listen(PORT, '0.0.0.0', () => {
+        console.log(`HTTP服务器启动, 端口${PORT}`);
+    });
+}

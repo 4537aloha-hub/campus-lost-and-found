@@ -10,7 +10,7 @@ const userStore = useUserStore();
 // 判断用户是否登录 如果登录了 获取用户id 创建socket连接
 if(userStore.userInfo) {
   // 创建socket连接
-  connectSocket(userStore.userInfo);
+  connectSocket(userStore.userInfo, userStore.token);
 }
 </script>
 

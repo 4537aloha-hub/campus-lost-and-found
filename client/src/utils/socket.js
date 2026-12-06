@@ -14,7 +14,8 @@ export const waitSocket = () => {
 }
 
 // 创建WebSocket连接
-export const connectSocket = (userInfo) => {
+// token: 登录时获得的JWT，服务端将验证签名并以此确定真实身份
+export const connectSocket = (userInfo, token) => {
   if (!userInfo) return
 
   if (ws) {
@@ -37,6 +38,8 @@ export const connectSocket = (userInfo) => {
         avatar: userInfo.avatar,
 
         username: userInfo.username,
+
+        token,
       }),
     )
   }

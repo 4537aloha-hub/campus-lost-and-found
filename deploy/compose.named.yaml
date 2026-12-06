@@ -1,0 +1,11 @@
+# Named Tunnel 覆盖配置：docker compose -f compose.yaml -f compose.named.yaml up -d cloudflared
+# 前置条件：在 Cloudflare Zero Trust 控制台创建 Tunnel（类型 Cloudflared），
+# 复制 Token 填入 deploy/.env 的 CLOUDFLARE_TUNNEL_TOKEN（勿提交仓库）。
+services:
+  cloudflared:
+    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN}
+    restart: unless-stopped
+    # 控制台 Public Hostname 配置（网页里填，无需配置文件）：
+    #   hostname: lnf-api.naruseshiroha.top  →  service: HTTP://nginx:80
+    # 注意：必须填服务名 nginx（compose 网络内 DNS），绝不能用 localhost/127.0.0.1
+    #      （容器内 localhost 是 cloudflared 容器自身）。

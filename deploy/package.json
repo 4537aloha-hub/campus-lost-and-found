@@ -1,0 +1,15 @@
+{
+  "name": "test",
+  "version": "1.0.0",
+  "description": "``` Vercel 前端 (Vue3)         │  VITE_API_BASE_URL / VITE_WS_URL         ▼ Cloudflare Tunnel 容器 (clf-tunnel, Quick Tunnel, --protocol http2)         ▼ Nginx 容器 (clf-nginx, 宿主机 127.0.0.1:8080)         ├── /        → host.docker.internal:3000 (Express API + /uploads 静态图片)         └── /ws      → host.docker.internal:3001 (ws WebSocket，经 Cloudflare 为 WSS)         ▼ clf-api 容器 (node:22-alpine, host 网络, restart: unless-stopped)         ▼ 宿主机原生 MySQL 8.0.46 (仅监听 127.0.0.1:3306, systemd mysql.service) ```",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "ws": "^8.23.1"
+  }
+}
