@@ -13,7 +13,7 @@ import { sendEmailCodeService, verifyEmailCodeService, verifyEmailCodeNoConsumeS
 
 // 注册新用户的处理函数
 export const registerHandler = async (req,res)=>{
-    console.log(req.body)
+    // 不记录请求体：包含用户密码等敏感信息
     try{
 
         const {
@@ -48,12 +48,16 @@ export const registerHandler = async (req,res)=>{
             return res.cc('该学号已注册')
         }
 
-        // 验证邮箱验证码
+        // 验证邮箱验证码：限定类型与未使用，取最新一条；expire_time 与写入侧同为 Asia/Shanghai 基准
         const [codeRows] = await db.query(
             `select * from email_codes
              where email = ?
              and code = ?
-             and expire_time > NOW()`,
+             and type = 'register'
+             and is_used = 0
+             and expire_time > NOW()
+             order by id desc
+             limit 1`,
             [email,code]
         )
 

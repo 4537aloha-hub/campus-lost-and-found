@@ -8,6 +8,9 @@ COPY package.json package-lock.json pnpm-lock.yaml ./
 # 与本地一致使用 npm（package-lock.json 存在）；不升级依赖版本
 RUN npm ci --omit=dev || npm install --omit=dev
 
+# 时区数据：容器内 Node 与宿主/MySQL(Asia/Shanghai)时间基准对齐
+RUN apk add --no-cache tzdata
+
 # 复制后端源码
 COPY . .
 
@@ -17,7 +20,8 @@ RUN mkdir -p /app/uploads/items /app/uploads/avatars /app/uploads/banners
 ENV NODE_ENV=production \
     PORT=3000 \
     WS_PORT=3001 \
-    USE_HTTPS=false
+    USE_HTTPS=false \
+    TZ=Asia/Shanghai
 
 EXPOSE 3000 3001
 

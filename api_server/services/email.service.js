@@ -7,9 +7,18 @@ export const sendEmailCodeService = async (email, type) => {
 
     // 生成验证码
     const code = generateCaptcha()
-    
+
     await saveCode(email, code, type)
-    await sendEmailCode(email, code, type)
+    try {
+        await sendEmailCode(email, code, type)
+    } catch (e) {
+        // SMTP发送失败时清除本次留下的无效验证码记录，避免残留可被误用的未消费验证码
+        await db.query(
+            `delete from email_codes where email = ? and type = ? and is_used = 0 order by id desc limit 1`,
+            [email, type]
+        )
+        throw e
+    }
 
 }
 
