@@ -201,7 +201,12 @@ export const senderMessageHandler = async (req, res) => {
     const receiver = onlineUsers[receiver_id];
 
     if (receiver) {
-      receiver.ws.send(JSON.stringify(messageData));
+      // 仅向仍处于打开状态的连接推送，避免向已失效的旧连接写入导致500
+      if (receiver.ws.readyState === 1) {
+        receiver.ws.send(JSON.stringify(messageData));
+      } else {
+        delete onlineUsers[receiver_id];
+      }
     }
 
     // 发送者
@@ -209,7 +214,7 @@ export const senderMessageHandler = async (req, res) => {
     const sender = onlineUsers[sender_id];
 
     if (sender) {
-      sender.ws.send(JSON.stringify(messageData));
+      sender.ws.readyState === 1 && sender.ws.send(JSON.stringify(messageData));
     }
 
     return res.send({
