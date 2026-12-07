@@ -1,4 +1,4 @@
-import request from '@/utils/request'
+import request, { uploadRequest } from '@/utils/request'
 
 // 登录
 export const postLogin = (data) =>
@@ -46,7 +46,7 @@ export const editItem = (id, data) => request.put(`/my/editItem/${id}`, data)
 export const updateUserInfo = (data) => request.put('/my/editUserInfo', data)
 
 // 上传用户头像
-export const uploadAvatar = (data) => request.post('/upload/uploadAvatar', data)
+export const uploadAvatar = (data) => uploadRequest.post('/upload/uploadAvatar', data)
 
 // 更新用户密码
 export const updatePassword = (data) => request.post('/my/updatePassword', data)

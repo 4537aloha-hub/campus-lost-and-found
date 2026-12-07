@@ -6,6 +6,12 @@ const request = axios.create({
   baseURL:import.meta.env.VITE_API_BASE_URL,
   timeout:5000,
 })
+
+// 文件上传专用实例：经隧道上传耗时较长，单独放宽超时（建议60s），不影响普通业务接口
+const uploadRequest = axios.create({
+  baseURL:import.meta.env.VITE_API_BASE_URL,
+  timeout:60000,
+})
 // 请求拦截器
 request.interceptors.request.use(config=>{
   // 在发送请求之前做些什么
@@ -35,4 +41,10 @@ request.interceptors.response.use(response=>{
 },error=>{
   return Promise.reject(error)
 })
+
+// 上传实例复用同一套拦截器（token 注入与响应处理）
+uploadRequest.interceptors.request.use(request.interceptors.request.handlers[0].fulfilled, request.interceptors.request.handlers[0].rejected)
+uploadRequest.interceptors.response.use(request.interceptors.response.handlers[0].fulfilled, request.interceptors.response.handlers[0].rejected)
+
+export { uploadRequest }
 export default request;

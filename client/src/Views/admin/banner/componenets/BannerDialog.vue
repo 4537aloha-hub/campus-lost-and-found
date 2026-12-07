@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/modules/userstore'
 import { addBanner, updateBanner } from '@/api/admin'
-import request from '@/utils/request'
+import request, { uploadRequest } from '@/utils/request'
 
 const emit = defineEmits(['success'])
 
@@ -74,7 +74,7 @@ const uploadBannerImage = async () => {
 
   formDataUpload.append('file', imageFile.value)
 
-  const res = await request.post(uploadBannerImageUrl, formDataUpload, {
+  const res = await uploadRequest.post(uploadBannerImageUrl, formDataUpload, {
     headers: {
       Authorization: userStore.token,
       'Content-Type': 'multipart/form-data',
