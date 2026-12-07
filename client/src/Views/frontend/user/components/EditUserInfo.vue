@@ -110,7 +110,8 @@ const submitUserInfoForm = async () => {
 
   }catch (error) {
     console.log(error);
-    ElMessage.error('更新用户信息失败');
+    // 显示具体失败原因（如超时、网络中断、身份失效），无 message 时退回通用提示
+    ElMessage.error(error?.message || '更新用户信息失败');
   }
 }
 
