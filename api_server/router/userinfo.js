@@ -8,15 +8,16 @@ import expressJoi from '@escook/express-joi';
 import { expressjwt } from 'express-jwt';
 
 // 导入用户路由处理函数模块
-import { getUserInfoHandler } from '../router_handle/userinfo.js';
-import { updateUserInfoHandler } from '../router_handle/userinfo.js';
-import {  updatePasswordHandler } from '../router_handle/userinfo.js';
+import { getUserInfoHandler, getUserOverviewHandler, updateUserInfoHandler, updatePasswordHandler } from '../router_handle/userinfo.js';
 // 导入验证规则对象
 import { edit_schema } from '../schema/user.js';
 
 
 // 获取用户信息路由
 Router.get('/userinfo', getUserInfoHandler)
+
+// 个人中心聚合路由（一次返回资料 + 发布/待处理认领统计）
+Router.get('/overview', getUserOverviewHandler)
 
 // 更新用户信息路由
 Router.put('/editUserInfo', expressJoi(edit_schema), updateUserInfoHandler )

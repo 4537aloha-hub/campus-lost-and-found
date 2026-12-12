@@ -24,6 +24,7 @@ import {
   Pencil
 } from 'lucide-vue-next'
 import { useUserStore } from '@/stores/modules/userstore'
+import { maskEmail } from '@/utils/mask'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -48,11 +49,20 @@ const formattedRegisterDate = computed(() => {
   const raw =
     user.value?.create_time ||
     user.value?.created_at ||
-    user.value?.createTime
+    user.value?.createTime ||
+    user.value?.register_time
   if (!raw) return '--'
   const parsed = dayjs(raw)
-  return parsed.isValid() ? parsed.format('YYYY-MM-DD') : String(raw)
+  return parsed.isValid() ? parsed.format('YYYY-MM-DD') : String(raw).slice(0, 10)
 })
+
+// 脱敏后的绑定邮箱（如 453***@gmail.com）
+const maskedEmail = computed(() => maskEmail(user.value?.email))
+
+// 仅在静默刷新且尚未拿到字段值时展示局部骨架占位
+const isFieldLoading = (val) => {
+  return userStore.profileRefreshing && (!val || val === '--')
+}
 
 // 动态计算资料完整度（基于 6 项核心资料字段）
 const profileCompleteness = computed(() => {
@@ -142,20 +152,14 @@ const quickCards = computed(() => [
   }
 ])
 
-onMounted(async () => {
-  // 若本地缓存的用户信息缺少注册时间，主动刷新一次最新资料
+onMounted(() => {
+  // 已有缓存时先渲染主体；若缺少注册时间或完整资料则在后台静默刷新，不阻塞首屏
   if (
     userStore.token &&
-    user.value &&
-    !user.value.create_time &&
-    !user.value.created_at &&
-    !user.value.createTime
+    (!user.value ||
+      (!user.value.create_time && !user.value.created_at && !user.value.createTime))
   ) {
-    try {
-      await userStore.FetUserInfo()
-    } catch {
-      // 忽略静默刷新失败
-    }
+    userStore.fetchUserOverview().catch(() => {})
   }
 })
 </script>
@@ -255,7 +259,12 @@ onMounted(async () => {
               <GraduationCap :size="14" :stroke-width="1.75" class="tile-icon" />
               <span>年级</span>
             </div>
-            <div v-if="user.grade" class="tile-value" :title="user.grade">
+            <el-skeleton v-if="isFieldLoading(user.grade)" animated class="tile-skeleton">
+              <template #template>
+                <el-skeleton-item variant="text" style="width: 96px; height: 18px;" />
+              </template>
+            </el-skeleton>
+            <div v-else-if="user.grade" class="tile-value" :title="user.grade">
               {{ user.grade }}
             </div>
             <button v-else type="button" class="fill-guide-btn" @click="goToEditProfile">
@@ -270,7 +279,12 @@ onMounted(async () => {
               <BookOpen :size="14" :stroke-width="1.75" class="tile-icon" />
               <span>专业</span>
             </div>
-            <div v-if="user.major" class="tile-value" :title="user.major">
+            <el-skeleton v-if="isFieldLoading(user.major)" animated class="tile-skeleton">
+              <template #template>
+                <el-skeleton-item variant="text" style="width: 120px; height: 18px;" />
+              </template>
+            </el-skeleton>
+            <div v-else-if="user.major" class="tile-value" :title="user.major">
               {{ user.major }}
             </div>
             <button v-else type="button" class="fill-guide-btn" @click="goToEditProfile">
@@ -279,7 +293,7 @@ onMounted(async () => {
             </button>
           </div>
 
-          <!-- 5. 绑定邮箱（附绿色已绑定胶囊） -->
+          <!-- 5. 绑定邮箱（附绿色已绑定胶囊，脱敏显示） -->
           <div class="info-tile">
             <div class="tile-label-row">
               <div class="tile-label">
@@ -288,8 +302,13 @@ onMounted(async () => {
               </div>
               <span v-if="user.email" class="bound-pill">已绑定</span>
             </div>
-            <div v-if="user.email" class="tile-value email-value" :title="user.email">
-              {{ user.email }}
+            <el-skeleton v-if="isFieldLoading(user.email)" animated class="tile-skeleton">
+              <template #template>
+                <el-skeleton-item variant="text" style="width: 148px; height: 18px;" />
+              </template>
+            </el-skeleton>
+            <div v-else-if="user.email" class="tile-value email-value">
+              {{ maskedEmail }}
             </div>
             <button v-else type="button" class="fill-guide-btn" @click="goToSecurity">
               <Plus :size="13" :stroke-width="2" />
@@ -303,7 +322,12 @@ onMounted(async () => {
               <Calendar :size="14" :stroke-width="1.75" class="tile-icon" />
               <span>注册时间</span>
             </div>
-            <div class="tile-value tabular-nums">
+            <el-skeleton v-if="isFieldLoading(formattedRegisterDate)" animated class="tile-skeleton">
+              <template #template>
+                <el-skeleton-item variant="text" style="width: 108px; height: 18px;" />
+              </template>
+            </el-skeleton>
+            <div v-else class="tile-value tabular-nums">
               {{ formattedRegisterDate }}
             </div>
           </div>
@@ -329,6 +353,10 @@ onMounted(async () => {
       </section>
     </template>
 
+    <div v-else-if="userStore.token" class="campus-card profile-skeleton-card">
+      <el-skeleton animated :rows="5" />
+    </div>
+
     <div v-else class="campus-card empty-card">
       <el-empty description="请先登录后查看个人资料">
         <el-button type="primary" round @click="router.push('/login')">前往登录</el-button>
@@ -343,6 +371,16 @@ onMounted(async () => {
   flex-direction: column;
   gap: 20px;
   width: 100%;
+}
+
+.tile-skeleton {
+  display: flex;
+  align-items: center;
+  min-height: 22px;
+}
+
+.profile-skeleton-card {
+  padding: 28px;
 }
 
 .tabular-nums {

@@ -199,17 +199,15 @@ export const getItemListByUserIdLostHandler = async (req, res) => {
     let where = `WHERE user_id = ? AND is_deleted = 0 AND type = 'lost'`;
     const params = [userId];
 
-    // 查询总数
-    const [[{ total }]] = await db.query(
-      `SELECT COUNT(*) AS total FROM items ${where}`,
-      params
-    );
-
-    // 查询分页列表
-    const [list] = await db.query(
-      `SELECT * FROM items ${where} ORDER BY id DESC LIMIT ?, ?`,
-      [...params, offset, Number(pageSize)]
-    );
+    // 并行查询总数与分页列表
+    const [[[countRow]], [list]] = await Promise.all([
+      db.query(`SELECT COUNT(*) AS total FROM items ${where}`, params),
+      db.query(
+        `SELECT * FROM items ${where} ORDER BY id DESC LIMIT ?, ?`,
+        [...params, offset, Number(pageSize)]
+      ),
+    ]);
+    const total = Number(countRow?.total || 0);
 
     res.send({
       status: 0,
@@ -239,17 +237,15 @@ export const getItemListByUserIdFoundHandler = async (req, res) => {
     let where = `WHERE user_id = ? AND is_deleted = 0 AND type = 'found'`;
     const params = [userId];
 
-    // 查询总数
-    const [[{ total }]] = await db.query(
-      `SELECT COUNT(*) AS total FROM items ${where}`,
-      params
-    );
-
-    // 查询分页列表
-    const [list] = await db.query(
-      `SELECT * FROM items ${where} ORDER BY id DESC LIMIT ?, ?`,
-      [...params, offset, Number(pageSize)]
-    );
+    // 并行查询总数与分页列表
+    const [[[countRow]], [list]] = await Promise.all([
+      db.query(`SELECT COUNT(*) AS total FROM items ${where}`, params),
+      db.query(
+        `SELECT * FROM items ${where} ORDER BY id DESC LIMIT ?, ?`,
+        [...params, offset, Number(pageSize)]
+      ),
+    ]);
+    const total = Number(countRow?.total || 0);
 
     res.send({
       status: 0,

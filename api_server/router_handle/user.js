@@ -256,9 +256,12 @@ export const loginHandler = async (req, res) => {
         if(rows[0].status !== 1)
             return res.cc('该用户已被禁用');
 
-        // 生成JWT字符串
-        // 剔除密码和头像等敏感信息 确保JWT不超过4kb大小
-        const user = {...rows[0], password: '', user_pic:''};
+        // 剔除密码敏感字段并补齐兼容的创建时间字段
+        const { password: _pwd, ...safeUser } = rows[0];
+        const user = {
+            ...safeUser,
+            created_at: safeUser.create_time,
+        };
 
         // 调用jwt.sign()方法生成JWT的Token字符串
         // 参数1：用户信息对象

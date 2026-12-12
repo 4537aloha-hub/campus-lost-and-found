@@ -16,6 +16,10 @@ export const deleteItem = (id) => request.delete(`/admin/item/delete/${id}`)
 // 恢复物品（管理员）
 export const restoreItem = (id) => request.post(`/admin/item/restore/${id}`)
 
+// 聚合接口：一次获取控制台全部数据（KPI 统计 + 4 图表 + 近期动态）
+export const getDashboardOverview = (config = {}) =>
+  request.get('/admin/dashboard/overview', config)
+
 // 获取活动记录列表
 export const getActivityList = () => request.get('/admin/activity/activityList')
 

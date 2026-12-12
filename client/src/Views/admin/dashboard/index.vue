@@ -22,7 +22,12 @@ import {
   Inbox,
   RefreshCw
 } from 'lucide-vue-next'
-import { getStatistics, getActivityList, get7DayStatistics } from '@/api/admin.js'
+import {
+  getDashboardOverview,
+  getStatistics,
+  getActivityList,
+  get7DayStatistics
+} from '@/api/admin.js'
 import { useUserStore } from '@/stores/modules/userstore'
 
 defineOptions({ name: 'AdminDashboard' })
@@ -39,6 +44,8 @@ echarts.use([
 ])
 
 const refreshing = ref(false)
+const loading = ref(true)
+const chartsReady = ref(false)
 
 const userStore = useUserStore()
 const currentTime = ref('')
@@ -354,77 +361,75 @@ const getGrowthTone = (val) => {
   return 'neutral'
 }
 
-// 调用 ECharts 图表数据接口
-const loadCharts = async () => {
-  try {
-    const res = await get7DayStatistics()
-    if (res.status === 0 && res.data) {
-      renderUserChart(res.data.sevenDayUsersCount || [])
-      renderItemChart(res.data.sevenDayItemsCount || [])
-      renderClaimPie(res.data.claimed, res.data.unclaimed)
-      renderAuditPie(res.data.audited, res.data.unaudited)
+// 填充 KPI 统计数据
+const applyStatisticsData = (data) => {
+  if (!data) return
+  const todayU = data.todayUsers?.[0]?.today_count
+  const yesterdayU = data.yesterdayUsers?.[0]?.yesterday_count
+  stats.value.todayUsers = todayU !== undefined ? todayU : 0
+  stats.value.yesterdayUsers = yesterdayU !== undefined ? yesterdayU : 0
+  stats.value.userGrowth = resolveGrowth(data.growth, todayU, yesterdayU)
 
-      // 若统计接口未返回有效比率，基于 7day 全量聚合真实值补充展示占比
-      const claimTotal = (Number(res.data.claimed) || 0) + (Number(res.data.unclaimed) || 0)
-      if ((stats.value.claimedRate === null || Number.isNaN(Number(stats.value.claimedRate))) && claimTotal > 0) {
-        stats.value.claimedRate = Math.round(((Number(res.data.claimed) || 0) / claimTotal) * 100)
-      }
-      const auditTotal = (Number(res.data.audited) || 0) + (Number(res.data.unaudited) || 0)
-      if ((stats.value.auditedRate === null || Number.isNaN(Number(stats.value.auditedRate))) && auditTotal > 0) {
-        stats.value.auditedRate = Math.round(((Number(res.data.audited) || 0) / auditTotal) * 100)
-      }
-    }
-  } catch (error) {
-    console.error('获取图表统计失败:', error)
-  }
+  const todayI = data.todayItems?.[0]?.today_count
+  const yesterdayI = data.yesterdayItems?.[0]?.yesterday_count
+  stats.value.todayItems = todayI !== undefined ? todayI : 0
+  stats.value.yesterdayItems = yesterdayI !== undefined ? yesterdayI : 0
+  stats.value.itemGrowth = resolveGrowth(data.itemGrowth, todayI, yesterdayI)
+
+  const claimedCount = data.claimed?.[0]?.claimed
+  stats.value.claimed = claimedCount !== undefined ? claimedCount : 0
+  stats.value.claimedRate =
+    data.claimedRate !== null &&
+    data.claimedRate !== undefined &&
+    !Number.isNaN(Number(data.claimedRate))
+      ? Math.round(Number(data.claimedRate))
+      : null
+
+  const auditedCount = data.audited?.[0]?.audited
+  stats.value.audited = auditedCount !== undefined ? auditedCount : 0
+  stats.value.auditedRate =
+    data.auditedRate !== null &&
+    data.auditedRate !== undefined &&
+    !Number.isNaN(Number(data.auditedRate))
+      ? Math.round(Number(data.auditedRate))
+      : null
 }
 
-// 获取统计信息
-const loadStatistics = async () => {
-  try {
-    const response = await getStatistics()
-    if (response.status === 0 && response.data) {
-      const data = response.data
-      const todayU = data.todayUsers?.[0]?.today_count
-      const yesterdayU = data.yesterdayUsers?.[0]?.yesterday_count
-      stats.value.todayUsers = todayU !== undefined ? todayU : '--'
-      stats.value.yesterdayUsers = yesterdayU !== undefined ? yesterdayU : '--'
-      stats.value.userGrowth = resolveGrowth(data.growth, todayU, yesterdayU)
+// 渲染 4 个 ECharts 图表并兜底补齐比率
+const applyChartsData = (data) => {
+  if (!data) return
+  renderUserChart(data.sevenDayUsersCount || [])
+  renderItemChart(data.sevenDayItemsCount || [])
+  renderClaimPie(data.claimed, data.unclaimed)
+  renderAuditPie(data.audited, data.unaudited)
 
-      const todayI = data.todayItems?.[0]?.today_count
-      const yesterdayI = data.yesterdayItems?.[0]?.yesterday_count
-      stats.value.todayItems = todayI !== undefined ? todayI : '--'
-      stats.value.yesterdayItems = yesterdayI !== undefined ? yesterdayI : '--'
-      stats.value.itemGrowth = resolveGrowth(data.itemGrowth, todayI, yesterdayI)
-
-      const claimedCount = data.claimed?.[0]?.claimed
-      stats.value.claimed = claimedCount !== undefined ? claimedCount : '--'
-      stats.value.claimedRate =
-        data.claimedRate !== null && data.claimedRate !== undefined && !Number.isNaN(Number(data.claimedRate))
-          ? Math.round(Number(data.claimedRate))
-          : null
-
-      const auditedCount = data.audited?.[0]?.audited
-      stats.value.audited = auditedCount !== undefined ? auditedCount : '--'
-      stats.value.auditedRate =
-        data.auditedRate !== null && data.auditedRate !== undefined && !Number.isNaN(Number(data.auditedRate))
-          ? Math.round(Number(data.auditedRate))
-          : null
-    }
-  } catch (error) {
-    console.error('获取统计信息失败:', error)
+  const claimTotal = (Number(data.claimed) || 0) + (Number(data.unclaimed) || 0)
+  if ((stats.value.claimedRate === null || Number.isNaN(Number(stats.value.claimedRate))) && claimTotal > 0) {
+    stats.value.claimedRate = Math.round(((Number(data.claimed) || 0) / claimTotal) * 100)
   }
+  const auditTotal = (Number(data.audited) || 0) + (Number(data.unaudited) || 0)
+  if ((stats.value.auditedRate === null || Number.isNaN(Number(stats.value.auditedRate))) && auditTotal > 0) {
+    stats.value.auditedRate = Math.round(((Number(data.audited) || 0) / auditTotal) * 100)
+  }
+  chartsReady.value = true
 }
 
-// 获取活动记录
-const loadActivities = async () => {
-  try {
-    const response = await getActivityList()
-    if (response.status === 0) {
-      activities.value = (response.data || []).slice(0, 10)
-    }
-  } catch (error) {
-    console.error('获取活动记录失败:', error)
+// 兼容旧版 3 接口并发降级拉取
+const loadDashboardFallback = async () => {
+  const [statRes, chartRes, actRes] = await Promise.allSettled([
+    getStatistics(),
+    get7DayStatistics(),
+    getActivityList()
+  ])
+  if (statRes.status === 'fulfilled' && statRes.value?.status === 0) {
+    applyStatisticsData(statRes.value.data)
+  }
+  if (actRes.status === 'fulfilled' && actRes.value?.status === 0) {
+    activities.value = (actRes.value.data || []).slice(0, 10)
+  }
+  await nextTick()
+  if (chartRes.status === 'fulfilled' && chartRes.value?.status === 0) {
+    applyChartsData(chartRes.value.data)
   }
 }
 
@@ -495,14 +500,24 @@ const stopClock = () => {
   }
 }
 
+// 优先调用聚合接口（1 次 HTTP 往返），若线上后端未部署新接口则自动降级为并行 3 接口
 const loadDashboardData = async () => {
   if (refreshing.value) return
   refreshing.value = true
   try {
-    await Promise.all([loadStatistics(), loadActivities()])
-    await nextTick()
-    await loadCharts()
+    const res = await getDashboardOverview({ silentError: true })
+    if (res?.status === 0 && res.data) {
+      applyStatisticsData(res.data.statistics)
+      activities.value = (res.data.activities || []).slice(0, 10)
+      await nextTick()
+      applyChartsData(res.data.charts)
+    } else {
+      await loadDashboardFallback()
+    }
+  } catch {
+    await loadDashboardFallback()
   } finally {
+    loading.value = false
     refreshing.value = false
   }
 }
@@ -572,16 +587,27 @@ onUnmounted(() => {
             <Users :size="18" :stroke-width="1.75" />
           </span>
         </div>
-        <div class="kpi-value tabular-nums">{{ stats.todayUsers }}</div>
-        <div class="kpi-footer">
-          <span :class="['trend-pill tabular-nums', getGrowthTone(stats.userGrowth)]">
-            <TrendingUp v-if="getGrowthTone(stats.userGrowth) === 'up'" :size="13" :stroke-width="2" />
-            <TrendingDown v-else-if="getGrowthTone(stats.userGrowth) === 'down'" :size="13" :stroke-width="2" />
-            <Minus v-else :size="13" :stroke-width="2" />
-            <span>{{ formatGrowthLabel(stats.userGrowth) }}</span>
-          </span>
-          <span class="kpi-hint tabular-nums">较昨日（{{ stats.yesterdayUsers }}）</span>
-        </div>
+        <el-skeleton v-if="loading" animated class="kpi-skeleton">
+          <template #template>
+            <el-skeleton-item variant="h1" style="width: 46%; height: 34px; margin-bottom: 14px;" />
+            <div class="kpi-skeleton-footer">
+              <el-skeleton-item variant="button" style="width: 68px; height: 22px; border-radius: 999px;" />
+              <el-skeleton-item variant="text" style="width: 82px; height: 14px;" />
+            </div>
+          </template>
+        </el-skeleton>
+        <template v-else>
+          <div class="kpi-value tabular-nums">{{ stats.todayUsers }}</div>
+          <div class="kpi-footer">
+            <span :class="['trend-pill tabular-nums', getGrowthTone(stats.userGrowth)]">
+              <TrendingUp v-if="getGrowthTone(stats.userGrowth) === 'up'" :size="13" :stroke-width="2" />
+              <TrendingDown v-else-if="getGrowthTone(stats.userGrowth) === 'down'" :size="13" :stroke-width="2" />
+              <Minus v-else :size="13" :stroke-width="2" />
+              <span>{{ formatGrowthLabel(stats.userGrowth) }}</span>
+            </span>
+            <span class="kpi-hint tabular-nums">较昨日（{{ stats.yesterdayUsers }}）</span>
+          </div>
+        </template>
       </div>
 
       <!-- 2. 今日新增物品 -->
@@ -592,16 +618,27 @@ onUnmounted(() => {
             <Package :size="18" :stroke-width="1.75" />
           </span>
         </div>
-        <div class="kpi-value tabular-nums">{{ stats.todayItems }}</div>
-        <div class="kpi-footer">
-          <span :class="['trend-pill tabular-nums', getGrowthTone(stats.itemGrowth)]">
-            <TrendingUp v-if="getGrowthTone(stats.itemGrowth) === 'up'" :size="13" :stroke-width="2" />
-            <TrendingDown v-else-if="getGrowthTone(stats.itemGrowth) === 'down'" :size="13" :stroke-width="2" />
-            <Minus v-else :size="13" :stroke-width="2" />
-            <span>{{ formatGrowthLabel(stats.itemGrowth) }}</span>
-          </span>
-          <span class="kpi-hint tabular-nums">较昨日（{{ stats.yesterdayItems }}）</span>
-        </div>
+        <el-skeleton v-if="loading" animated class="kpi-skeleton">
+          <template #template>
+            <el-skeleton-item variant="h1" style="width: 46%; height: 34px; margin-bottom: 14px;" />
+            <div class="kpi-skeleton-footer">
+              <el-skeleton-item variant="button" style="width: 68px; height: 22px; border-radius: 999px;" />
+              <el-skeleton-item variant="text" style="width: 82px; height: 14px;" />
+            </div>
+          </template>
+        </el-skeleton>
+        <template v-else>
+          <div class="kpi-value tabular-nums">{{ stats.todayItems }}</div>
+          <div class="kpi-footer">
+            <span :class="['trend-pill tabular-nums', getGrowthTone(stats.itemGrowth)]">
+              <TrendingUp v-if="getGrowthTone(stats.itemGrowth) === 'up'" :size="13" :stroke-width="2" />
+              <TrendingDown v-else-if="getGrowthTone(stats.itemGrowth) === 'down'" :size="13" :stroke-width="2" />
+              <Minus v-else :size="13" :stroke-width="2" />
+              <span>{{ formatGrowthLabel(stats.itemGrowth) }}</span>
+            </span>
+            <span class="kpi-hint tabular-nums">较昨日（{{ stats.yesterdayItems }}）</span>
+          </div>
+        </template>
       </div>
 
       <!-- 3. 已认领数量 -->
@@ -612,13 +649,24 @@ onUnmounted(() => {
             <CheckCircle2 :size="18" :stroke-width="1.75" />
           </span>
         </div>
-        <div class="kpi-value tabular-nums">{{ stats.claimed }}</div>
-        <div class="kpi-footer">
-          <span class="trend-pill up tabular-nums">
-            <span>认领率 {{ stats.claimedRate !== null ? `${stats.claimedRate}%` : '--' }}</span>
-          </span>
-          <span class="kpi-hint">累计成功归还</span>
-        </div>
+        <el-skeleton v-if="loading" animated class="kpi-skeleton">
+          <template #template>
+            <el-skeleton-item variant="h1" style="width: 46%; height: 34px; margin-bottom: 14px;" />
+            <div class="kpi-skeleton-footer">
+              <el-skeleton-item variant="button" style="width: 78px; height: 22px; border-radius: 999px;" />
+              <el-skeleton-item variant="text" style="width: 76px; height: 14px;" />
+            </div>
+          </template>
+        </el-skeleton>
+        <template v-else>
+          <div class="kpi-value tabular-nums">{{ stats.claimed }}</div>
+          <div class="kpi-footer">
+            <span class="trend-pill up tabular-nums">
+              <span>认领率 {{ stats.claimedRate !== null ? `${stats.claimedRate}%` : '--' }}</span>
+            </span>
+            <span class="kpi-hint">累计成功归还</span>
+          </div>
+        </template>
       </div>
 
       <!-- 4. 已审核数量 -->
@@ -629,13 +677,24 @@ onUnmounted(() => {
             <ClipboardCheck :size="18" :stroke-width="1.75" />
           </span>
         </div>
-        <div class="kpi-value tabular-nums">{{ stats.audited }}</div>
-        <div class="kpi-footer">
-          <span class="trend-pill blue tabular-nums">
-            <span>审核率 {{ stats.auditedRate !== null ? `${stats.auditedRate}%` : '--' }}</span>
-          </span>
-          <span class="kpi-hint">累计完成审核</span>
-        </div>
+        <el-skeleton v-if="loading" animated class="kpi-skeleton">
+          <template #template>
+            <el-skeleton-item variant="h1" style="width: 46%; height: 34px; margin-bottom: 14px;" />
+            <div class="kpi-skeleton-footer">
+              <el-skeleton-item variant="button" style="width: 78px; height: 22px; border-radius: 999px;" />
+              <el-skeleton-item variant="text" style="width: 76px; height: 14px;" />
+            </div>
+          </template>
+        </el-skeleton>
+        <template v-else>
+          <div class="kpi-value tabular-nums">{{ stats.audited }}</div>
+          <div class="kpi-footer">
+            <span class="trend-pill blue tabular-nums">
+              <span>审核率 {{ stats.auditedRate !== null ? `${stats.auditedRate}%` : '--' }}</span>
+            </span>
+            <span class="kpi-hint">累计完成审核</span>
+          </div>
+        </template>
       </div>
     </div>
 
@@ -650,7 +709,23 @@ onUnmounted(() => {
             </div>
             <span class="saas-pill blue">近 7 日</span>
           </div>
-          <div ref="userTrendRef" class="chart-canvas"></div>
+          <div class="chart-stage">
+            <div ref="userTrendRef" class="chart-canvas" :class="{ 'is-ready': chartsReady }"></div>
+            <div v-if="!chartsReady" class="chart-skeleton-overlay line-skeleton" aria-hidden="true">
+              <div class="line-grid-bars">
+                <span class="sk-bar shimmer" style="height: 36%"></span>
+                <span class="sk-bar shimmer" style="height: 58%"></span>
+                <span class="sk-bar shimmer" style="height: 44%"></span>
+                <span class="sk-bar shimmer" style="height: 76%"></span>
+                <span class="sk-bar shimmer" style="height: 62%"></span>
+                <span class="sk-bar shimmer" style="height: 84%"></span>
+                <span class="sk-bar shimmer" style="height: 52%"></span>
+              </div>
+              <div class="line-axis-row">
+                <span v-for="n in 7" :key="n" class="sk-tick shimmer"></span>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="chart-card saas-card">
@@ -661,7 +736,23 @@ onUnmounted(() => {
             </div>
             <span class="saas-pill green">近 7 日</span>
           </div>
-          <div ref="itemTrendRef" class="chart-canvas"></div>
+          <div class="chart-stage">
+            <div ref="itemTrendRef" class="chart-canvas" :class="{ 'is-ready': chartsReady }"></div>
+            <div v-if="!chartsReady" class="chart-skeleton-overlay line-skeleton" aria-hidden="true">
+              <div class="line-grid-bars">
+                <span class="sk-bar shimmer" style="height: 48%"></span>
+                <span class="sk-bar shimmer" style="height: 32%"></span>
+                <span class="sk-bar shimmer" style="height: 68%"></span>
+                <span class="sk-bar shimmer" style="height: 54%"></span>
+                <span class="sk-bar shimmer" style="height: 82%"></span>
+                <span class="sk-bar shimmer" style="height: 64%"></span>
+                <span class="sk-bar shimmer" style="height: 74%"></span>
+              </div>
+              <div class="line-axis-row">
+                <span v-for="n in 7" :key="n" class="sk-tick shimmer"></span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -674,7 +765,24 @@ onUnmounted(() => {
             </div>
             <span class="saas-pill slate">全量统计</span>
           </div>
-          <div ref="claimPieRef" class="chart-canvas donut-canvas"></div>
+          <div class="chart-stage donut-stage">
+            <div ref="claimPieRef" class="chart-canvas donut-canvas" :class="{ 'is-ready': chartsReady }"></div>
+            <div v-if="!chartsReady" class="chart-skeleton-overlay donut-skeleton" aria-hidden="true">
+              <div class="sk-donut-ring shimmer">
+                <div class="sk-donut-hole"></div>
+              </div>
+              <div class="sk-donut-legend">
+                <div class="sk-legend-row">
+                  <span class="sk-legend-dot shimmer"></span>
+                  <span class="sk-legend-bar shimmer" style="width: 72px"></span>
+                </div>
+                <div class="sk-legend-row">
+                  <span class="sk-legend-dot shimmer"></span>
+                  <span class="sk-legend-bar shimmer" style="width: 58px"></span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="chart-card saas-card">
@@ -685,7 +793,24 @@ onUnmounted(() => {
             </div>
             <span class="saas-pill slate">全量统计</span>
           </div>
-          <div ref="auditPieRef" class="chart-canvas donut-canvas"></div>
+          <div class="chart-stage donut-stage">
+            <div ref="auditPieRef" class="chart-canvas donut-canvas" :class="{ 'is-ready': chartsReady }"></div>
+            <div v-if="!chartsReady" class="chart-skeleton-overlay donut-skeleton" aria-hidden="true">
+              <div class="sk-donut-ring shimmer">
+                <div class="sk-donut-hole"></div>
+              </div>
+              <div class="sk-donut-legend">
+                <div class="sk-legend-row">
+                  <span class="sk-legend-dot shimmer"></span>
+                  <span class="sk-legend-bar shimmer" style="width: 68px"></span>
+                </div>
+                <div class="sk-legend-row">
+                  <span class="sk-legend-dot shimmer"></span>
+                  <span class="sk-legend-bar shimmer" style="width: 62px"></span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -697,10 +822,21 @@ onUnmounted(() => {
           <Activity :size="17" :stroke-width="1.75" class="activity-title-icon" />
           <h3>近期动态</h3>
         </div>
-        <span class="activity-count tabular-nums">最近 {{ activities.length }} 条记录</span>
+        <span v-if="!loading" class="activity-count tabular-nums">最近 {{ activities.length }} 条记录</span>
       </div>
 
-      <div v-if="activities.length > 0" class="timeline-list">
+      <el-skeleton v-if="loading" animated class="activity-skeleton">
+        <template #template>
+          <div v-for="n in 4" :key="n" class="activity-skeleton-row">
+            <el-skeleton-item variant="circle" style="width: 10px; height: 10px; flex-shrink: 0;" />
+            <el-skeleton-item variant="button" style="width: 44px; height: 22px; border-radius: 999px; flex-shrink: 0;" />
+            <el-skeleton-item variant="text" style="flex: 1; height: 16px;" />
+            <el-skeleton-item variant="text" style="width: 64px; height: 14px; flex-shrink: 0;" />
+          </div>
+        </template>
+      </el-skeleton>
+
+      <div v-else-if="activities.length > 0" class="timeline-list">
         <div
           v-for="activity in activities"
           :key="activity.id"
@@ -945,13 +1081,166 @@ onUnmounted(() => {
   }
 }
 
+.kpi-skeleton {
+  display: flex;
+  flex-direction: column;
+}
+
+.kpi-skeleton-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.chart-stage {
+  position: relative;
+  width: 100%;
+  height: 280px;
+
+  &.donut-stage {
+    height: 260px;
+  }
+}
+
 .chart-canvas {
   width: 100%;
   height: 280px;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+
+  &.is-ready {
+    opacity: 1;
+  }
 
   &.donut-canvas {
     height: 260px;
   }
+}
+
+.chart-skeleton-overlay {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  border-radius: 10px;
+  display: flex;
+  pointer-events: none;
+}
+
+.shimmer {
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: dashboard-shimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes dashboard-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+/* 折线图柔和流光骨架 */
+.line-skeleton {
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 20px 18px 16px;
+  gap: 14px;
+
+  .line-grid-bars {
+    flex: 1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 0 8px;
+    border-bottom: 1px dashed #e2e8f0;
+    padding-bottom: 12px;
+  }
+
+  .sk-bar {
+    flex: 1;
+    max-width: 36px;
+    border-radius: 8px 8px 4px 4px;
+  }
+
+  .line-axis-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 8px;
+  }
+
+  .sk-tick {
+    flex: 1;
+    max-width: 36px;
+    height: 10px;
+    border-radius: 999px;
+  }
+}
+
+/* 环形图柔和流光骨架（圆形环 + 右侧图例） */
+.donut-skeleton {
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 16px;
+
+  .sk-donut-ring {
+    width: 148px;
+    height: 148px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .sk-donut-hole {
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    background: #ffffff;
+  }
+
+  .sk-donut-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .sk-legend-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .sk-legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .sk-legend-bar {
+    height: 12px;
+    border-radius: 999px;
+  }
+}
+
+.activity-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 6px 0;
+}
+
+.activity-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 4px;
 }
 
 /* 近期动态时间轴 */

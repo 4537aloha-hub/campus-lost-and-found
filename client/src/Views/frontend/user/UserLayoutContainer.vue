@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, inject, watch } from 'vue'
+import { computed, onMounted, inject, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Goods,
@@ -12,19 +12,15 @@ import {
   Lock
 } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/modules/userstore'
-import {
-  getItemListByUserIdFound,
-  getItemListByUserIdLost,
-  getPendingClaims
-} from '@/api/user'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const publishRefreshTick = inject('publishRefreshTick', null)
 
-const publishedTotal = ref(0)
-const pendingTotal = ref(0)
+const publishedTotal = computed(() => userStore.userStats.publishedTotal)
+const pendingTotal = computed(() => userStore.userStats.pendingTotal)
+const showStatSkeleton = computed(() => Boolean(userStore.token) && !userStore.statsLoaded)
 
 const menuGroups = [
   {
@@ -67,48 +63,17 @@ const userInitial = computed(() => {
   return name.slice(0, 1).toUpperCase()
 })
 
-const fetchUserStats = async () => {
-  if (!userStore.token) return
-  try {
-    const [foundRes, lostRes, pendingRes] = await Promise.allSettled([
-      getItemListByUserIdFound({ pageNum: 1, pageSize: 1 }),
-      getItemListByUserIdLost({ pageNum: 1, pageSize: 1 }),
-      getPendingClaims()
-    ])
-    const foundCount =
-      foundRes.status === 'fulfilled' ? Number(foundRes.value?.data?.total || 0) : 0
-    const lostCount =
-      lostRes.status === 'fulfilled' ? Number(lostRes.value?.data?.total || 0) : 0
-    publishedTotal.value = foundCount + lostCount
-    pendingTotal.value =
-      pendingRes.status === 'fulfilled' ? Number(pendingRes.value?.data?.total || 0) : 0
-  } catch (err) {
-    console.error('获取个人统计数据失败:', err)
-  }
-}
-
 if (publishRefreshTick) {
   watch(publishRefreshTick, () => {
-    fetchUserStats()
+    userStore.fetchUserOverview()
   })
 }
 
-watch(
-  () => route.path,
-  () => {
-    fetchUserStats()
+onMounted(() => {
+  // 先用缓存的 userInfo 立即渲染页面框架，后台静默聚合刷新资料与统计数字
+  if (userStore.token) {
+    userStore.fetchUserOverview()
   }
-)
-
-onMounted(async () => {
-  if (userStore.token && !userStore.userInfo) {
-    try {
-      await userStore.FetUserInfo()
-    } catch (err) {
-      console.error('UserLayoutContainer 获取用户信息失败:', err?.message || err)
-    }
-  }
-  fetchUserStats()
 })
 </script>
 
@@ -138,12 +103,22 @@ onMounted(async () => {
 
           <div class="profile-stats">
             <div class="stat-item" @click="router.push('/user/found')">
-              <span class="stat-value">{{ publishedTotal }}</span>
+              <el-skeleton v-if="showStatSkeleton" animated class="stat-skeleton">
+                <template #template>
+                  <el-skeleton-item variant="text" style="width: 34px; height: 22px; border-radius: 6px;" />
+                </template>
+              </el-skeleton>
+              <span v-else class="stat-value">{{ publishedTotal }}</span>
               <span class="stat-label">已发布</span>
             </div>
             <div class="stat-divider"></div>
             <div class="stat-item" @click="router.push('/user/claims/pending')">
-              <span class="stat-value" :class="{ highlight: pendingTotal > 0 }">
+              <el-skeleton v-if="showStatSkeleton" animated class="stat-skeleton">
+                <template #template>
+                  <el-skeleton-item variant="text" style="width: 34px; height: 22px; border-radius: 6px;" />
+                </template>
+              </el-skeleton>
+              <span v-else class="stat-value" :class="{ highlight: pendingTotal > 0 }">
                 {{ pendingTotal }}
               </span>
               <span class="stat-label">待处理认领</span>
@@ -291,6 +266,13 @@ onMounted(async () => {
 
       &:hover {
         background: #f8fafc;
+      }
+
+      .stat-skeleton {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 24px;
       }
 
       .stat-value {

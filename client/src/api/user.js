@@ -19,7 +19,10 @@ export const resetPassword = (data) => request.post('/api/forgetpassword/resetPa
 // 获取用户信息
 // 注意：此接口后端地址不在/api前缀下，因此必须覆盖全局baseURL，
 // 否则会发往 /api/my/userinfo 导致 404。
-export const getUserInfo = () => request.get('/my/userinfo')
+export const getUserInfo = (config = {}) => request.get('/my/userinfo', config)
+
+// 个人中心聚合接口（一次并发返回最新用户资料 + 发布/待处理认领统计）
+export const getUserOverview = (config = {}) => request.get('/my/overview', config)
 
 // 根据登录token(用户)获取对应用户的物品信息
 

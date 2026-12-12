@@ -3,37 +3,90 @@ import db from '../db/index.js';
 // 导入bcryptjs模块
 import bcrypt from 'bcryptjs';
 
-// 获取用户信息的处理函数
-export const getUserInfoHandler = async (req, res) => {
+// 公共并发查询：用户基础信息 + 个人中心统计数（已发布总数 / 待处理认领总数）
+const queryUserProfileWithStats = async (userId) => {
+    const [[userRows], [itemCountRows], [pendingCountRows]] = await Promise.all([
+        db.query(
+            `SELECT id, student_id, username, phone, email, avatar, college, major, role, grade, create_time
+             FROM users
+             WHERE id = ?
+             LIMIT 1`,
+            [userId]
+        ),
+        db.query(
+            `SELECT COUNT(*) AS total
+             FROM items
+             WHERE user_id = ? AND is_deleted = 0 AND type IN ('lost', 'found')`,
+            [userId]
+        ),
+        db.query(
+            `SELECT COUNT(*) AS total
+             FROM claims
+             WHERE receiver_id = ? AND status = 'pending'`,
+            [userId]
+        ),
+    ]);
 
+    if (!userRows || userRows.length !== 1) {
+        return null;
+    }
+
+    const rawUser = userRows[0];
+    const userInfo = {
+        ...rawUser,
+        created_at: rawUser.create_time,
+    };
+    const stats = {
+        publishedTotal: Number(itemCountRows?.[0]?.total || 0),
+        pendingTotal: Number(pendingCountRows?.[0]?.total || 0),
+    };
+
+    return { userInfo, stats };
+};
+
+// 获取用户信息的处理函数（并行查库，同时附带 stats 以减少前端往返请求）
+export const getUserInfoHandler = async (req, res) => {
     if (!req.auth || !req.auth.id) {
         return res.cc('身份验证失败，未获取到用户 ID！');
     }
 
-    const sql = `
-        select id, student_id, username, phone, email, avatar, college, major, role, grade, create_time 
-        from users 
-        where id = ?
-    `
-
-    console.log('token解析结果:', req.auth);
-
     try {
-        const [results] = await db.query(sql, [req.auth.id]);
-        
-        console.log('数据库查询成功:', results);
-
-        if (results.length !== 1) {
+        const result = await queryUserProfileWithStats(req.auth.id);
+        if (!result) {
             return res.cc('获取用户信息失败！');
         }
 
         res.send({
             status: 0,
             message: '获取用户基本信息成功',
-            data: results[0]
+            data: {
+                ...result.userInfo,
+                stats: result.stats,
+            },
         });
     } catch (err) {
-        console.log('数据库错误:', err);
+        return res.cc(err);
+    }
+}
+
+// 个人中心聚合接口：一次并发查询返回用户资料与侧栏统计数
+export const getUserOverviewHandler = async (req, res) => {
+    if (!req.auth || !req.auth.id) {
+        return res.cc('身份验证失败，未获取到用户 ID！');
+    }
+
+    try {
+        const result = await queryUserProfileWithStats(req.auth.id);
+        if (!result) {
+            return res.cc('获取用户信息失败！');
+        }
+
+        res.send({
+            status: 0,
+            message: '获取个人中心概览成功',
+            data: result,
+        });
+    } catch (err) {
         return res.cc(err);
     }
 }

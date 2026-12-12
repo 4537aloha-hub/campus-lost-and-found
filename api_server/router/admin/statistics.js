@@ -10,9 +10,16 @@ const Router = express.Router();
 Router.use(adminMiddleware)
 
 // 导入获取统计信息的处理函数
-import { getStatisticsHandler } from '../../router_handle/admin/statistics.js'
-import { get7DayStatisticsHandler } from '../../router_handle/admin/statistics.js'
-// 挂载获取统计信息的路由
+import {
+    getStatisticsHandler,
+    get7DayStatisticsHandler,
+    getDashboardOverviewHandler,
+} from '../../router_handle/admin/statistics.js'
+
+// 聚合控制台总览路由（一次返回 KPI + 4 图表 + 近期动态）
+Router.get('/overview', getDashboardOverviewHandler)
+
+// 兼容原有独立统计路由
 Router.get('/statistics', getStatisticsHandler)
 Router.get('/7day', get7DayStatisticsHandler)
 

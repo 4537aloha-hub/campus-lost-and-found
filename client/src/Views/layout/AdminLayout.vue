@@ -19,6 +19,7 @@ import {
 } from 'lucide-vue-next'
 import { useUserStore } from '@/stores/modules/userstore'
 import { useAdminStore } from '@/stores/modules/adminstore'
+import { maskEmail } from '@/utils/mask'
 import adminDefaultAvatar from '@/assets/imgs/admin_default_avatar.jpg'
 import logoImg from '@/assets/imgs/Campus_Lost_Found_Logo.png'
 
@@ -265,7 +266,7 @@ onUnmounted(() => {
               <el-dropdown-menu class="admin-user-dropdown">
                 <div class="dropdown-profile">
                   <div class="profile-name">{{ currentUser.username }}</div>
-                  <div class="profile-role">{{ currentUser.email || '系统管理员' }}</div>
+                  <div class="profile-role">{{ currentUser.email ? maskEmail(currentUser.email) : '系统管理员' }}</div>
                 </div>
                 <el-dropdown-item divided class="logout-dropdown-item" @click="handleLogout">
                   <span class="dropdown-item-inner">

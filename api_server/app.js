@@ -170,8 +170,9 @@ app.use('/admin/audit', adminAuditRouter)
 app.use('/admin/announcement', adminAnnouncementRouter)
 // 管理员活动数据路由
 app.use('/admin/activity', adminActivityRouter)
-// 管理员统计数据路由
+// 管理员统计数据与控制台聚合路由
 app.use('/admin/statistics', adminStatisticsRouter)
+app.use('/admin/dashboard', adminStatisticsRouter)
 // 管理员轮播图数据路由
 app.use('/admin/banner', adminBannerRouter)
 
