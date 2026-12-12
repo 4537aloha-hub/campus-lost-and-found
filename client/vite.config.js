@@ -15,23 +15,20 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       vue(),
-      vueDevTools(),
-      // 按需引入Element Plus
-      // 自动引入 API（ref、computed、ElMessage 等）
+      !isProd && vueDevTools(),
+      // 按需自动引入 Element Plus API 与组件样式
       AutoImport({
-        resolvers: [ElementPlusResolver()],
+        resolvers: [ElementPlusResolver({ importStyle: 'css' })],
       }),
-
-      // 自动注册组件（ElButton、ElInput 等）
       Components({
-        resolvers: [ElementPlusResolver()],
+        resolvers: [ElementPlusResolver({ importStyle: 'css', directives: true })],
       }),
-      // 模拟后端接口
+      // 仅在开发环境启用 Mock 服务
       viteMockServe({
         mockPath: 'src/mock',
-        enable: true,
+        enable: !isProd,
       }),
-    ],
+    ].filter(Boolean),
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -48,15 +45,15 @@ export default defineConfig(({ mode }) => {
             const normalized = id.replace(/\\/g, '/')
             if (!normalized.includes('/node_modules/')) return
 
+            // 图表库独立分包（仅进入 /admin/dashboard 时动态加载，不进入首屏）
             if (/\/node_modules\/(echarts|zrender)\//.test(normalized)) {
               return 'echarts'
             }
-            if (/\/node_modules\/(element-plus|@element-plus)\//.test(normalized)) {
-              return 'element-plus'
-            }
+            // Lucide 图标独立分包
             if (/\/node_modules\/lucide-vue-next\//.test(normalized)) {
               return 'lucide-vue-next'
             }
+            // Vue 核心运行时独立分包，利于浏览器强缓存
             if (
               /\/node_modules\/(vue|@vue|vue-router|pinia|pinia-plugin-persistedstate)\//.test(
                 normalized
@@ -64,6 +61,7 @@ export default defineConfig(({ mode }) => {
             ) {
               return 'vue-vendor'
             }
+            // Element Plus 不做全局单包合并，让 Rollup 按首屏与各异步路由自动拆分，避免首屏加载后台表格/表单组件
           },
         },
       },

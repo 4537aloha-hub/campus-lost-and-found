@@ -6,27 +6,22 @@ import router from './router/fronted'
 import { lazyPlugin } from './directives/lazyImg'
 import { throttlePlugin } from './directives/throttleClick'
 
-import ElementPlus from 'element-plus'
-import 'element-plus/dist/index.css'
+// 仅引入 Element Plus 基础变量及函数式/指令组件样式，业务组件全部由 unplugin-vue-components 按需自动引入
+import 'element-plus/es/components/base/style/css'
 import 'element-plus/es/components/message/style/css'
+import 'element-plus/es/components/message-box/style/css'
+import 'element-plus/es/components/loading/style/css'
+import { ElLoading } from 'element-plus'
+
 import './styles/theme.scss'
-import './styles/admin.scss'
-import zhCn from 'element-plus/es/locale/lang/zh-cn'
-import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 
 const app = createApp(App)
 
 app.use(pinia)
 app.use(router)
-// 引入懒加载与全局防连点指令插件
+// 注册图片懒加载、防连点及 Element Plus v-loading 指令
 app.use(lazyPlugin)
 app.use(throttlePlugin)
-app.use(ElementPlus, {
-  locale: zhCn
-})
-
-Object.keys(ElementPlusIconsVue).forEach(key => {
-  app.component(key, ElementPlusIconsVue[key])
-})
+app.directive('loading', ElLoading.directive)
 
 app.mount('#app')

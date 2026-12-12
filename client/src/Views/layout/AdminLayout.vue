@@ -20,6 +20,7 @@ import {
 import { useUserStore } from '@/stores/modules/userstore'
 import { useAdminStore } from '@/stores/modules/adminstore'
 import { maskEmail } from '@/utils/mask'
+import '@/styles/admin.scss'
 import adminDefaultAvatar from '@/assets/imgs/admin_default_avatar.jpg'
 import logoImg from '@/assets/imgs/Campus_Lost_Found_Logo.png'
 
@@ -117,9 +118,12 @@ const adminChunkLoaders = {
 
 let preloadCancelled = false
 let idleHandle = null
+let delayTimer = null
 let fallbackTimer = null
+let loadListener = null
 
 const preloadOtherAdminChunks = () => {
+  if (typeof window === 'undefined') return
   const pendingLoaders = Object.entries(adminChunkLoaders)
     .filter(([path]) => path !== route.path)
     .map(([, loader]) => loader)
@@ -130,32 +134,47 @@ const preloadOtherAdminChunks = () => {
       .catch(() => {})
       .finally(() => {
         if (preloadCancelled) return
-        fallbackTimer = setTimeout(() => runNext(index + 1), 150)
+        fallbackTimer = setTimeout(() => runNext(index + 1), 200)
       })
   }
 
-  if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
-    idleHandle = window.requestIdleCallback(() => runNext(0), { timeout: 2000 })
+  const startAfterDelay = () => {
+    if (preloadCancelled) return
+    delayTimer = setTimeout(() => {
+      if (preloadCancelled) return
+      if (typeof window.requestIdleCallback === 'function') {
+        idleHandle = window.requestIdleCallback(() => runNext(0), { timeout: 2000 })
+      } else {
+        runNext(0)
+      }
+    }, 3000)
+  }
+
+  if (document.readyState === 'complete') {
+    startAfterDelay()
   } else {
-    fallbackTimer = setTimeout(() => runNext(0), 1500)
+    loadListener = () => startAfterDelay()
+    window.addEventListener('load', loadListener, { once: true })
   }
 }
 
 onMounted(() => {
   // 异步静默拉取待审核红点，不阻塞路由切换
   adminStore.fetchPendingAuditCount()
-  // 浏览器空闲时预加载其余后台路由 chunk，实现切页零延迟
+  // window load 完成并延迟 3000ms 后再静默预加载其余后台路由 chunk
   preloadOtherAdminChunks()
 })
 
 onUnmounted(() => {
   preloadCancelled = true
+  if (loadListener && typeof window !== 'undefined') {
+    window.removeEventListener('load', loadListener)
+  }
   if (idleHandle && typeof window !== 'undefined' && typeof window.cancelIdleCallback === 'function') {
     window.cancelIdleCallback(idleHandle)
   }
-  if (fallbackTimer) {
-    clearTimeout(fallbackTimer)
-  }
+  if (delayTimer) clearTimeout(delayTimer)
+  if (fallbackTimer) clearTimeout(fallbackTimer)
 })
 </script>
 

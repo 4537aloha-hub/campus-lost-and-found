@@ -1,5 +1,5 @@
 /**
- * 前台核心路由 chunk 预加载管理（空闲预加载 + 导航悬停预加载）
+ * 前台核心路由 chunk 预加载管理（window load + 3000ms 延迟空闲预加载 + 导航悬停预加载）
  * 注意：导入路径与 router/fronted.js / router/auth.js 保持一致，以便 Vite 命中同一分包
  */
 
@@ -28,6 +28,7 @@ const routeChunkMap = {
   ],
   '/login': [() => import('@/Views/auth/login/index.vue')],
   '/register': [() => import('@/Views/auth/register/index.vue')],
+  publishDialog: [() => import('@/Views/frontend/user/components/PublishItems.vue')],
   detail: [() => import('@/Views/frontend/detail/detailpage.vue')]
 }
 
@@ -61,19 +62,21 @@ export const preloadFrontendRoute = (path) => {
 }
 
 /**
- * 浏览器空闲时静默预加载前台高频路由 chunk
- * 返回取消函数，供组件卸载时清理定时器
+ * 在 window load 事件完成后再延迟 3000ms，于浏览器空闲时静默预加载高频路由 chunk
+ * 彻底避免在首屏核心内容加载完成前抢占网络带宽
  */
-export const scheduleCoreFrontendPreload = (currentPath = '') => {
-  const coreKeys = ['/lost', '/publish', '/user/profile', 'detail'].filter(
+export const scheduleCoreFrontendPreload = (currentPath = '', delayAfterLoadMs = 3000) => {
+  const coreKeys = ['/lost', '/publish', '/user/profile', 'publishDialog', 'detail'].filter(
     (key) => key !== currentPath && !preloadedKeys.has(key)
   )
 
-  if (coreKeys.length === 0) return () => {}
+  if (coreKeys.length === 0 || typeof window === 'undefined') return () => {}
 
   let cancelled = false
+  let delayTimer = null
+  let stepTimer = null
   let idleId = null
-  let timerId = null
+  let loadListener = null
 
   const loadNext = (index) => {
     if (cancelled || index >= coreKeys.length) return
@@ -82,23 +85,38 @@ export const scheduleCoreFrontendPreload = (currentPath = '') => {
     preloadedKeys.add(key)
     Promise.allSettled(loaders.map((fn) => fn())).finally(() => {
       if (cancelled) return
-      timerId = setTimeout(() => loadNext(index + 1), 160)
+      stepTimer = setTimeout(() => loadNext(index + 1), 220)
     })
   }
 
-  if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
-    idleId = window.requestIdleCallback(() => loadNext(0), { timeout: 1500 })
+  const startAfterDelay = () => {
+    if (cancelled) return
+    delayTimer = setTimeout(() => {
+      if (cancelled) return
+      if (typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(() => loadNext(0), { timeout: 2000 })
+      } else {
+        loadNext(0)
+      }
+    }, delayAfterLoadMs)
+  }
+
+  if (document.readyState === 'complete') {
+    startAfterDelay()
   } else {
-    timerId = setTimeout(() => loadNext(0), 1000)
+    loadListener = () => startAfterDelay()
+    window.addEventListener('load', loadListener, { once: true })
   }
 
   return () => {
     cancelled = true
-    if (idleId && typeof window !== 'undefined' && typeof window.cancelIdleCallback === 'function') {
-      window.cancelIdleCallback(idleId)
+    if (loadListener) {
+      window.removeEventListener('load', loadListener)
     }
-    if (timerId) {
-      clearTimeout(timerId)
+    if (delayTimer) clearTimeout(delayTimer)
+    if (stepTimer) clearTimeout(stepTimer)
+    if (idleId && typeof window.cancelIdleCallback === 'function') {
+      window.cancelIdleCallback(idleId)
     }
   }
 }

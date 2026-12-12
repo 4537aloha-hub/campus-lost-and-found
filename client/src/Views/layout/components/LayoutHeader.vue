@@ -74,6 +74,8 @@ const handleMobileNav = (path) => {
 const handlePublishHover = () => {
   if (!userStore.token) {
     preloadFrontendRoute('/login')
+  } else {
+    preloadFrontendRoute('publishDialog')
   }
 }
 
