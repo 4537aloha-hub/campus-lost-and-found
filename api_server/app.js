@@ -142,12 +142,13 @@ if (USE_HTTPS) {
         key: fs.readFileSync("/etc/letsencrypt/live/naruseshiroha.top/privkey.pem"),
         cert: fs.readFileSync("/etc/letsencrypt/live/naruseshiroha.top/fullchain.pem"),
     };
-    https.createServer(options, app).listen(PORT, () => {
-      if(err) {
+    const server = https.createServer(options, app);
+    server.on('error', (err) => {
         console.error(`HTTPS服务器启动失败: (端口:${PORT})`, err.message);
         process.exit(1);
-      }
-        console.log("HTTPS服务器启动");
+    });
+    server.listen(PORT, () => {
+        console.log(`HTTPS服务器启动, 端口${PORT}`);
     });
 } else {
     app.listen(PORT, '0.0.0.0', () => {
