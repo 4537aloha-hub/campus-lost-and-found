@@ -145,8 +145,14 @@ app.use('/item', iteminfoRouter)
 app.use('/category', categoryRouter)
 // 上传图片路由
 app.use('/upload', uploadRouter)
-// 图片静态资源访问
-app.use('/uploads', express.static(path.resolve('uploads')))
+// 图片静态资源访问（带时间戳唯一文件名，开启 30 天强缓存减少重复拉图）
+app.use(
+  '/uploads',
+  express.static(path.resolve('uploads'), {
+    maxAge: '30d',
+    immutable: true,
+  })
+)
 // 聊天路由
 app.use('/chat', chatRouter)
 // 邮箱路由
