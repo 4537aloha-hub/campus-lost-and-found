@@ -41,5 +41,32 @@ export default defineConfig(({ mode }) => {
       drop: isProd ? ['debugger'] : [],
       pure: isProd ? ['console.log', 'console.info', 'console.debug'] : [],
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            const normalized = id.replace(/\\/g, '/')
+            if (!normalized.includes('/node_modules/')) return
+
+            if (/\/node_modules\/(echarts|zrender)\//.test(normalized)) {
+              return 'echarts'
+            }
+            if (/\/node_modules\/(element-plus|@element-plus)\//.test(normalized)) {
+              return 'element-plus'
+            }
+            if (/\/node_modules\/lucide-vue-next\//.test(normalized)) {
+              return 'lucide-vue-next'
+            }
+            if (
+              /\/node_modules\/(vue|@vue|vue-router|pinia|pinia-plugin-persistedstate)\//.test(
+                normalized
+              )
+            ) {
+              return 'vue-vendor'
+            }
+          },
+        },
+      },
+    },
   }
 })

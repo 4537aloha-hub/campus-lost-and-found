@@ -18,11 +18,13 @@ import { auditPass, auditReject } from '@/api/audit'
 import { getItemData } from '@/api/admin'
 import { useAdminStore } from '@/stores/modules/adminstore'
 
+defineOptions({ name: 'AdminClaims' })
+
 const adminStore = useAdminStore()
 
 const activeTab = ref('pending')
 const items = ref([])
-const loading = ref(false)
+const loading = ref(true)
 
 // 分页
 const currentPage = ref(1)

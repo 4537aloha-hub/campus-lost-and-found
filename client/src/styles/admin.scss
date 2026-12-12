@@ -518,3 +518,16 @@
     }
   }
 }
+
+
+/* 后台表格加载中隐藏空数据文案，保留干净占位高度 */
+.admin-root {
+  .table-loading-placeholder {
+    min-height: 180px;
+  }
+
+  .table-empty-text {
+    color: #94a3b8;
+    font-size: 13.5px;
+  }
+}

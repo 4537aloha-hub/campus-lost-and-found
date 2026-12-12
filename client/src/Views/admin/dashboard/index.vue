@@ -1,6 +1,14 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
-import * as echarts from 'echarts'
+import { ref, computed, onMounted, onActivated, onDeactivated, onUnmounted, nextTick } from 'vue'
+import * as echarts from 'echarts/core'
+import { LineChart, PieChart } from 'echarts/charts'
+import {
+  TitleComponent,
+  TooltipComponent,
+  GridComponent,
+  LegendComponent
+} from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
 import {
   Users,
   Package,
@@ -11,10 +19,26 @@ import {
   TrendingDown,
   Minus,
   Activity,
-  Inbox
+  Inbox,
+  RefreshCw
 } from 'lucide-vue-next'
 import { getStatistics, getActivityList, get7DayStatistics } from '@/api/admin.js'
 import { useUserStore } from '@/stores/modules/userstore'
+
+defineOptions({ name: 'AdminDashboard' })
+
+// 按需注册控制台使用到的 ECharts 图表与组件，大幅缩减打包体积
+echarts.use([
+  LineChart,
+  PieChart,
+  TitleComponent,
+  TooltipComponent,
+  GridComponent,
+  LegendComponent,
+  CanvasRenderer
+])
+
+const refreshing = ref(false)
 
 const userStore = useUserStore()
 const currentTime = ref('')
@@ -127,10 +151,17 @@ const buildLineOption = ({ seriesName, data, lineColor, areaStart, areaEnd }) =>
         borderWidth: 2
       },
       areaStyle: {
-        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-          { offset: 0, color: areaStart },
-          { offset: 1, color: areaEnd }
-        ])
+        color: {
+          type: 'linear',
+          x: 0,
+          y: 0,
+          x2: 0,
+          y2: 1,
+          colorStops: [
+            { offset: 0, color: areaStart },
+            { offset: 1, color: areaEnd }
+          ]
+        }
       }
     }
   ]
@@ -451,14 +482,36 @@ const handleResize = () => {
   })
 }
 
-onMounted(async () => {
+const startClock = () => {
   updateTime()
+  if (timer) clearInterval(timer)
   timer = setInterval(updateTime, 1000)
+}
+
+const stopClock = () => {
+  if (timer) {
+    clearInterval(timer)
+    timer = null
+  }
+}
+
+const loadDashboardData = async () => {
+  if (refreshing.value) return
+  refreshing.value = true
+  try {
+    await Promise.all([loadStatistics(), loadActivities()])
+    await nextTick()
+    await loadCharts()
+  } finally {
+    refreshing.value = false
+  }
+}
+
+onMounted(async () => {
+  startClock()
   window.addEventListener('resize', handleResize)
 
-  await Promise.all([loadStatistics(), loadActivities()])
-  await nextTick()
-  await loadCharts()
+  await loadDashboardData()
 
   if (typeof ResizeObserver !== 'undefined' && chartGridRef.value) {
     resizeObserver = new ResizeObserver(() => handleResize())
@@ -466,8 +519,17 @@ onMounted(async () => {
   }
 })
 
+onActivated(() => {
+  startClock()
+  nextTick(() => handleResize())
+})
+
+onDeactivated(() => {
+  stopClock()
+})
+
 onUnmounted(() => {
-  if (timer) clearInterval(timer)
+  stopClock()
   window.removeEventListener('resize', handleResize)
   if (resizeObserver) resizeObserver.disconnect()
   chartInstances.forEach((chart) => {
@@ -482,9 +544,21 @@ onUnmounted(() => {
     <!-- 顶部紧凑状态栏 -->
     <div class="dashboard-status-bar">
       <div class="greeting-text">{{ greetingText }}</div>
-      <div class="time-pill tabular-nums">
-        <Clock :size="15" :stroke-width="1.75" class="time-icon" />
-        <span>{{ currentTime }}</span>
+      <div class="status-right">
+        <button
+          type="button"
+          class="ghost-action-btn neutral dashboard-refresh-btn"
+          :disabled="refreshing"
+          title="刷新统计数据"
+          @click="loadDashboardData"
+        >
+          <RefreshCw :size="14" :stroke-width="1.75" :class="{ spinning: refreshing }" />
+          <span>刷新</span>
+        </button>
+        <div class="time-pill tabular-nums">
+          <Clock :size="15" :stroke-width="1.75" class="time-icon" />
+          <span>{{ currentTime }}</span>
+        </div>
       </div>
     </div>
 
@@ -675,6 +749,33 @@ onUnmounted(() => {
   font-weight: 600;
   color: #0f172a;
   letter-spacing: -0.01em;
+}
+
+.status-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dashboard-refresh-btn {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+
+  .spinning {
+    animation: spin 0.9s linear infinite;
+  }
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .time-pill {

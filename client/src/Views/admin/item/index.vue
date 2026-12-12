@@ -12,11 +12,13 @@ import dayjs from 'dayjs'
 import { getItemData, deleteItem, restoreItem } from '@/api/admin.js'
 import AdminItemDetailDialog from './componenets/AdminItemDetailDialog.vue'
 
+defineOptions({ name: 'AdminItems' })
+
 // 分页参数
 const currentPage = ref(1)
 const pageSize = ref(20)
 const total = ref(0)
-const loading = ref(false)
+const loading = ref(true)
 
 // 筛选条件
 const filters = reactive({
@@ -272,8 +274,11 @@ onMounted(() => {
         v-loading="loading"
         :data="tableData"
         style="width: 100%"
-        empty-text="暂无符合条件的物品"
       >
+        <template #empty>
+          <span v-if="!loading" class="table-empty-text">暂无符合条件的物品</span>
+          <div v-else class="table-loading-placeholder"></div>
+        </template>
         <el-table-column prop="id" label="ID" width="72">
           <template #default="{ row }">
             <span class="cell-id tabular-nums">#{{ row.id }}</span>

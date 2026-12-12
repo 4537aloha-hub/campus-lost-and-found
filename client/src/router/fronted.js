@@ -214,16 +214,36 @@ const router = createRouter({
   ]
 })
 
-// 路由守卫
+// 轻量同步解析 JWT payload（仅用于首屏未拉取 userInfo 时即时判断角色与过期，不阻塞路由切换）
+const parseJwtPayload = (rawToken) => {
+  try {
+    if (!rawToken || typeof rawToken !== 'string') return null
+    const pure = rawToken.replace(/^Bearer\s+/i, '').trim()
+    const parts = pure.split('.')
+    if (parts.length !== 3) return null
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+    const json = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    )
+    return JSON.parse(json)
+  } catch {
+    return null
+  }
+}
+
+// 路由守卫：全程同步放行，禁止在每次路由切换时 await 后端接口造成页面卡顿
 let isFetchingUser = false
 
-router.beforeEach(async (to, from, next) => {
+router.beforeEach((to, from, next) => {
   const userStore = useUserStore()
 
   const token = userStore.token
   const userInfo = userStore.userInfo
 
-  // 未登录
+  // 1. 未登录
   if (!token) {
     if (to.meta.requiresAuth) {
       next('/login')
@@ -233,15 +253,19 @@ router.beforeEach(async (to, from, next) => {
     return
   }
 
-  // 已登录 + 已有 userInfo
-  if (token && userInfo) {
+  // 2. 已登录且 Store 中已有 userInfo：直接同步放行，零网络阻塞
+  if (userInfo) {
     const role = userInfo.role
 
     // 管理员权限：默认登录后进入后台；若主动点击“返回前台”则允许浏览前台
     if (role === 'admin' && to.path.startsWith('/admin')) {
       sessionStorage.removeItem('adminViewFrontend')
     }
-    if (role === 'admin' && !to.path.startsWith('/admin') && sessionStorage.getItem('adminViewFrontend') !== '1') {
+    if (
+      role === 'admin' &&
+      !to.path.startsWith('/admin') &&
+      sessionStorage.getItem('adminViewFrontend') !== '1'
+    ) {
       next('/admin/dashboard')
       return
     }
@@ -256,36 +280,46 @@ router.beforeEach(async (to, from, next) => {
     return
   }
 
-  // 已登录但没有 userInfo（只允许请求一次）
-  if (token && !userInfo) {
-    if (isFetchingUser) {
-      next() // 防止重复卡死
+  // 3. 本地存在 Token 但 userInfo 尚未加载：先通过 JWT payload 同步校验并放行，后台异步补全用户信息
+  const payload = parseJwtPayload(token)
+  if (payload?.exp && payload.exp * 1000 <= Date.now()) {
+    // Token 已明显过期，直接清理并跳转登录
+    userStore.token = ''
+    userStore.userInfo = null
+    localStorage.removeItem('token')
+    next(to.meta.requiresAuth ? '/login' : undefined)
+    return
+  }
+
+  if (!isFetchingUser) {
+    isFetchingUser = true
+    userStore
+      .FetUserInfo()
+      .catch(() => {
+        userStore.token = ''
+        userStore.userInfo = null
+        localStorage.removeItem('token')
+        if (router.currentRoute.value.meta.requiresAuth) {
+          router.replace('/login')
+        }
+      })
+      .finally(() => {
+        isFetchingUser = false
+      })
+  }
+
+  const role = payload?.role
+  if (role === 'admin') {
+    if (!to.path.startsWith('/admin') && sessionStorage.getItem('adminViewFrontend') !== '1') {
+      next('/admin/dashboard')
       return
     }
+    next()
+    return
+  }
 
-    isFetchingUser = true
-
-    try {
-      await userStore.FetUserInfo()
-
-      const role = userStore.userInfo?.role
-
-      if (role === 'admin') {
-        next(to.path.startsWith('/admin') ? to.path : '/admin/dashboard')
-      } else {
-        next(to.path.startsWith('/admin') ? '/home' : to.path)
-      }
-    } catch (err) {
-      // token失效直接清理
-      userStore.token = ''
-      userStore.userInfo = null
-      localStorage.removeItem('token')
-
-      next('/login')
-    } finally {
-      isFetchingUser = false
-    }
-
+  if (role && role !== 'admin' && to.path.startsWith('/admin')) {
+    next('/home')
     return
   }
 

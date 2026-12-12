@@ -16,6 +16,8 @@ import {
   Megaphone
 } from 'lucide-vue-next'
 import dayjs from 'dayjs'
+
+defineOptions({ name: 'AdminNotices' })
 import {
   addAnnouncement,
   getAnnouncementList,
@@ -29,7 +31,7 @@ const MAX_CONTENT_LEN = 500
 
 // 列表数据与加载态
 const notices = ref([])
-const loading = ref(false)
+const loading = ref(true)
 const submitting = ref(false)
 
 // 筛选条件

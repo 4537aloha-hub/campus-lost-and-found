@@ -24,20 +24,31 @@ export const useAdminStore = defineStore("admin", () => {
       adminInfo.value = data
     }
 
-    // 获取当前待审核数量（用于侧边栏、顶栏消息铃铛及认领审核页同步）
+    let pendingAuditPromise = null
+
+    // 获取当前待审核数量（用于侧边栏、顶栏消息铃铛及认领审核页同步，非阻塞静默拉取）
     const fetchPendingAuditCount = async () => {
-      try {
-        const res = await getItemData({
+      if (pendingAuditPromise) return pendingAuditPromise
+      pendingAuditPromise = getItemData(
+        {
           page: 1,
           size: 1,
           audit_status: 0
+        },
+        { silentError: true }
+      )
+        .then((res) => {
+          if (res && res.status === 0 && res.data) {
+            pendingAuditCount.value = Number(res.data.total || 0)
+          }
         })
-        if (res && res.status === 0 && res.data) {
-          pendingAuditCount.value = Number(res.data.total || 0)
-        }
-      } catch (err) {
-        console.error('获取待审核数量失败:', err)
-      }
+        .catch((err) => {
+          console.error('获取待审核数量失败:', err)
+        })
+        .finally(() => {
+          pendingAuditPromise = null
+        })
+      return pendingAuditPromise
     }
 
     const setPendingAuditCount = (count) => {

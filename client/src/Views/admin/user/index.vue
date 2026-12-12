@@ -5,6 +5,8 @@ import { Search, RotateCcw, Ban, UserCheck } from 'lucide-vue-next'
 import { getUserList, forbidUser } from '@/api/admin.js'
 import dayjs from 'dayjs'
 
+defineOptions({ name: 'AdminUsers' })
+
 // 筛选条件
 const filters = reactive({
   keyword: '',
@@ -16,7 +18,7 @@ const filters = reactive({
 const rawList = ref([])
 const isServerPaged = ref(false)
 const serverTotal = ref(0)
-const loading = ref(false)
+const loading = ref(true)
 
 // 分页参数
 const currentPage = ref(1)
@@ -244,8 +246,11 @@ onMounted(() => {
         v-loading="loading"
         :data="tableData"
         style="width: 100%"
-        empty-text="暂无匹配的用户数据"
       >
+        <template #empty>
+          <span v-if="!loading" class="table-empty-text">暂无匹配的用户数据</span>
+          <div v-else class="table-loading-placeholder"></div>
+        </template>
         <el-table-column prop="id" label="ID / 学号" width="110">
           <template #default="{ row }">
             <span class="cell-id tabular-nums">#{{ row.student_id || row.id }}</span>

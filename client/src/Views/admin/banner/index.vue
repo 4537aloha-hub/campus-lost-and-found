@@ -19,9 +19,11 @@ import {
 } from '@/api/admin'
 import BannerDialog from './componenets/BannerDialog.vue'
 
+defineOptions({ name: 'AdminBanners' })
+
 const BannerDialogVisible = ref()
 const banners = ref([])
-const loading = ref(false)
+const loading = ref(true)
 
 // Lightbox 单图大图预览
 const previewImage = ref('')

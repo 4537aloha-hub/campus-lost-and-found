@@ -6,8 +6,10 @@ import { getCategoryTree, addCategory, deleteCategory } from '@/api/category'
 import CategoryCard from './components/CategoryCard.vue'
 import CategoryDialog from './components/CategoryDialog.vue'
 
+defineOptions({ name: 'AdminCategories' })
+
 const categories = ref([])
-const loading = ref(false)
+const loading = ref(true)
 const dialogRef = ref()
 
 const totalSubCategories = computed(() => {

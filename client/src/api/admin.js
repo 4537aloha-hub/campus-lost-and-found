@@ -7,7 +7,8 @@ export const getUserList = () => request.get('/admin/userList')
 export const forbidUser = (userId, status) => request.put(`/admin/forbidUser/${userId}`, { status })
 
 // 获取物品数据
-export const getItemData = (params) => request.get('/admin/item/itemData', { params })
+export const getItemData = (params, config = {}) =>
+  request.get('/admin/item/itemData', { params, ...config })
 
 // 删除物品（管理员）
 export const deleteItem = (id) => request.delete(`/admin/item/delete/${id}`)

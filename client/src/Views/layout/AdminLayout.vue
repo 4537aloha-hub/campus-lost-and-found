@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   LayoutDashboard,
@@ -92,16 +92,70 @@ const handleLogout = () => {
   userStore.loginOut()
 }
 
+// 7 个核心后台页面 KeepAlive 缓存白名单
+const adminCachedViews = [
+  'AdminDashboard',
+  'AdminUsers',
+  'AdminItems',
+  'AdminCategories',
+  'AdminClaims',
+  'AdminNotices',
+  'AdminBanners'
+]
+
+// 后台路由动态导入映射（与 router/admin.js 共用同一批 chunk，用于空闲静默预加载）
+const adminChunkLoaders = {
+  '/admin/dashboard': () => import('@/Views/admin/dashboard/index.vue'),
+  '/admin/users': () => import('@/Views/admin/user/index.vue'),
+  '/admin/items': () => import('@/Views/admin/item/index.vue'),
+  '/admin/categories': () => import('@/Views/admin/category/index.vue'),
+  '/admin/claims': () => import('@/Views/admin/claim/index.vue'),
+  '/admin/notices': () => import('@/Views/admin/notice/index.vue'),
+  '/admin/banners': () => import('@/Views/admin/banner/index.vue')
+}
+
+let preloadCancelled = false
+let idleHandle = null
+let fallbackTimer = null
+
+const preloadOtherAdminChunks = () => {
+  const pendingLoaders = Object.entries(adminChunkLoaders)
+    .filter(([path]) => path !== route.path)
+    .map(([, loader]) => loader)
+
+  const runNext = (index) => {
+    if (preloadCancelled || index >= pendingLoaders.length) return
+    pendingLoaders[index]()
+      .catch(() => {})
+      .finally(() => {
+        if (preloadCancelled) return
+        fallbackTimer = setTimeout(() => runNext(index + 1), 150)
+      })
+  }
+
+  if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+    idleHandle = window.requestIdleCallback(() => runNext(0), { timeout: 2000 })
+  } else {
+    fallbackTimer = setTimeout(() => runNext(0), 1500)
+  }
+}
+
 onMounted(() => {
+  // 异步静默拉取待审核红点，不阻塞路由切换
   adminStore.fetchPendingAuditCount()
+  // 浏览器空闲时预加载其余后台路由 chunk，实现切页零延迟
+  preloadOtherAdminChunks()
 })
 
-watch(
-  () => route.path,
-  () => {
-    adminStore.fetchPendingAuditCount()
+onUnmounted(() => {
+  preloadCancelled = true
+  if (idleHandle && typeof window !== 'undefined' && typeof window.cancelIdleCallback === 'function') {
+    window.cancelIdleCallback(idleHandle)
   }
-)
+  if (fallbackTimer) {
+    clearTimeout(fallbackTimer)
+  }
+})
 </script>
 
 <template>
@@ -227,7 +281,11 @@ watch(
 
       <main class="admin-content">
         <div class="admin-content-inner">
-          <router-view />
+          <router-view v-slot="{ Component }">
+            <KeepAlive :include="adminCachedViews">
+              <component :is="Component" />
+            </KeepAlive>
+          </router-view>
         </div>
       </main>
     </div>

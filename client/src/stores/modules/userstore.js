@@ -60,6 +60,6 @@ export const useUserStore = defineStore("user", () => {
 {
   persist: {
     key: 'user',
-    paths: ['token', 'userInfo'] // updateEmailStep不持久化，刷新页面重置流程
+    pick: ['token', 'userInfo'] // updateEmailStep不持久化，刷新页面重置流程
   }
 });
