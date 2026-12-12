@@ -23,9 +23,13 @@ provide('publishRefreshTick', publishRefreshTick)
     <!-- 单一吸顶全局导航栏 -->
     <LayoutHeader @open-publish="openPublishDialog()" />
 
-    <!-- 主内容区域 -->
+    <!-- 主内容区域：缓存首页、失物中心、招领大厅，避免切页重复请求 -->
     <main class="layout-main">
-      <router-view />
+      <router-view v-slot="{ Component }">
+        <KeepAlive :include="['Home', 'LostList', 'FoundList']">
+          <component :is="Component" />
+        </KeepAlive>
+      </router-view>
     </main>
 
     <!-- 全局发布信息弹窗 -->

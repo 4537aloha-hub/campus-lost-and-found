@@ -17,7 +17,7 @@ const props = defineProps({
   },
   lazy: {
     type: Boolean,
-    default: false
+    default: true
   },
   preview: {
     type: Boolean,
@@ -57,7 +57,7 @@ const previewList = computed(() => {
       :src="validSrc"
       :alt="alt"
       :fit="fit"
-      :lazy="lazy"
+      :loading="lazy ? 'lazy' : 'eager'"
       :preview-src-list="previewList"
       preview-teleported
       hide-on-click-modal

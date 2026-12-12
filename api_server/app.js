@@ -35,12 +35,70 @@ app.use(express.json())
 // 配置URL编码解析中间件 解析请求体中的URL编码数据
 app.use(express.urlencoded({ extended: true }))
 
+const HAS_CHINESE_RE = /[\u4e00-\u9fa5]/
+const IS_PROD = process.env.NODE_ENV === 'production'
+
+const DB_ERROR_MESSAGE_MAP = {
+  ER_DUP_ENTRY: '数据已存在，请勿重复提交',
+  ER_NO_REFERENCED_ROW: '关联数据不存在，请检查后重试',
+  ER_NO_REFERENCED_ROW_2: '关联数据不存在，请检查后重试',
+  ER_ROW_IS_REFERENCED: '该数据正在被引用，无法执行此操作',
+  ER_ROW_IS_REFERENCED_2: '该数据正在被引用，无法执行此操作',
+  ER_DATA_TOO_LONG: '输入内容超出长度限制，请精简后重试',
+  ER_BAD_NULL_ERROR: '请填写完整的必填信息',
+  ER_TRUNCATED_WRONG_VALUE: '输入格式有误，请检查后重试',
+  ER_TRUNCATED_WRONG_VALUE_FOR_FIELD: '输入格式有误，请检查后重试',
+  ECONNREFUSED: '服务暂时繁忙，请稍后重试',
+  PROTOCOL_CONNECTION_LOST: '服务暂时繁忙，请稍后重试',
+  ETIMEDOUT: '服务响应超时，请稍后重试',
+}
+
+// 统一将后端异常与底层错误映射为安全、友好的中文提示，防止英文校验原文或数据库异常泄露
+const formatSafeErrorMessage = (err) => {
+  if (!err) return '操作失败，请检查输入或稍后重试'
+
+  if (typeof err === 'string') {
+    const trimmed = err.trim()
+    if (!trimmed) return '操作失败，请检查输入或稍后重试'
+    if (IS_PROD && !HAS_CHINESE_RE.test(trimmed)) {
+      return '操作失败，请检查输入或稍后重试'
+    }
+    return trimmed
+  }
+
+  if (err instanceof Error) {
+    // 识别 MySQL / 网络常见错误码
+    if (err.code && DB_ERROR_MESSAGE_MAP[err.code]) {
+      return DB_ERROR_MESSAGE_MAP[err.code]
+    }
+    // 数据库底层错误对象统一兜底，禁止泄露 SQL / 字段信息
+    if (err.sqlState || err.sqlMessage || err.errno) {
+      return '操作失败，请检查输入或稍后重试'
+    }
+    const rawMsg = typeof err.message === 'string' ? err.message.trim() : ''
+    // 仅放行明确由业务抛出的中文提示，生产环境或任何纯英文底层报错统一兜底
+    if (rawMsg && HAS_CHINESE_RE.test(rawMsg) && !IS_PROD) {
+      return rawMsg
+    }
+    if (rawMsg && HAS_CHINESE_RE.test(rawMsg) && !err.sql && !err.code) {
+      return rawMsg
+    }
+    return '操作失败，请检查输入或稍后重试'
+  }
+
+  return '操作失败，请检查输入或稍后重试'
+}
+
 // 响应数据的中间件（必须在JWT中间件之前）
 app.use((req, res, next) => {
   res.cc = function (err, status = 1) {
+    if (err instanceof Error) {
+      console.error('[API Error]', req.method, req.originalUrl, err.code || err.name, err.message)
+    }
+    const safeStatus = typeof status === 'number' ? status : 1
     res.send({
-      status,
-      message: err instanceof Error ? err.message : err,
+      status: safeStatus,
+      message: formatSafeErrorMessage(err),
     });
   };
   next();
@@ -124,15 +182,26 @@ app.use('/admin/banner', adminBannerRouter)
 
 // 错误级别中间件
 app.use(function (err, req, res, next) {
-    // 数据验证失败：去除joi消息中的明文值回显（防止泄露用户输入的密码等敏感字段）
+    // 数据验证失败：去除joi消息中的明文值回显，并对任何漏网的英文原文进行中文兜底
     if (err instanceof joi.ValidationError) {
-        const safe = err.message.replace(/ with value "[^"]*"/g, '');
-        return res.cc(safe)
+        const cleaned = (err.message || '').replace(/ with value "[^"]*"/g, '').trim();
+        if (cleaned && HAS_CHINESE_RE.test(cleaned)) {
+            return res.cc(cleaned);
+        }
+        if (/is not allowed/i.test(cleaned)) {
+            return res.cc('请求包含不支持的参数，请检查后重试');
+        }
+        return res.cc('输入格式有误，请检查后重试');
     }
     // 捕获身份认证失败的错误
-    if (err.name === 'UnauthorizedError') return res.cc('身份认证失败！')
-    // 未知错误
-    res.cc(err)
+    if (err.name === 'UnauthorizedError') return res.cc('身份认证失败，请重新登录');
+    // 捕获 JSON 请求体解析错误
+    if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+        return res.cc('请求数据格式有误，请检查后重试');
+    }
+    // 未知/底层错误：记录服务端日志并向前端返回安全中文提示
+    console.error('[Unhandled Error]', req.method, req.originalUrl, err);
+    res.cc(err);
 });
 
 const PORT = process.env.PORT || 3000;

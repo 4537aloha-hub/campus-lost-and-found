@@ -1,12 +1,14 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { storeToRefs } from 'pinia'
 import { Goods, Search } from '@element-plus/icons-vue'
-import { getBanners } from '@/api/home'
+import { usePublicDataStore } from '@/stores/modules/publicdata'
 import AppImage from '@/Views/components/AppImage.vue'
 
 const router = useRouter()
-const bannerData = ref([])
+const publicDataStore = usePublicDataStore()
+const { banners: bannerData } = storeToRefs(publicDataStore)
 
 const defaultSlides = [
   {
@@ -55,8 +57,7 @@ const goLostHall = () => {
 
 const fetchBanners = async () => {
   try {
-    const res = await getBanners()
-    bannerData.value = Array.isArray(res?.data) ? res.data : []
+    await publicDataStore.fetchBanners()
   } catch (err) {
     console.error('获取轮播图失败:', err)
   }
@@ -110,7 +111,7 @@ onMounted(() => {
 
           <!-- 后端轮播图 + 渐变校园互助浮层 -->
           <div v-else class="banner-card image-card">
-            <AppImage :src="slide.image_url" :alt="slide.displayTitle" fit="cover" />
+            <AppImage :src="slide.image_url" :alt="slide.displayTitle" fit="cover" :lazy="false" />
             <div class="image-overlay"></div>
             <div class="banner-content">
               <h2 class="banner-title">{{ slide.displayTitle }}</h2>

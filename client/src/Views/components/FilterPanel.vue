@@ -2,7 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { ElMessage } from 'element-plus'
-import { Search, RefreshRight, Filter } from '@element-plus/icons-vue'
+import { Search, RefreshRight, Refresh, Filter } from '@element-plus/icons-vue'
 import { useCategoryStore } from '@/stores/modules/categorydata'
 import { getItemsByName } from '@/api/home'
 
@@ -29,6 +29,8 @@ const emit = defineEmits([
   'update:activeCategoryId',
   'update:activeSubCategoryId',
   'search-result',
+  'search-error',
+  'refresh',
   'reset'
 ])
 
@@ -82,10 +84,24 @@ const handleSearch = async () => {
       list: Array.isArray(res?.data) ? res.data : []
     })
   } catch (err) {
-    ElMessage.error(err?.message || '搜索失败，请稍后重试')
+    if (!err?._toastShown) {
+      ElMessage.error(err?.message || '搜索失败，请稍后重试')
+    }
+    emit('search-error', {
+      keyword: val,
+      message: err?.message || '网络开小差了，加载失败'
+    })
   } finally {
     searching.value = false
   }
+}
+
+const handleRefresh = () => {
+  if (keyword.value.trim()) {
+    handleSearch()
+    return
+  }
+  emit('refresh')
 }
 
 const handleReset = () => {
@@ -96,9 +112,8 @@ const handleReset = () => {
 }
 
 onMounted(() => {
-  if (!categories.value.length) {
-    getCategories().catch(() => {})
-  }
+  // 由 categoryStore 内部按 5 分钟 TTL 决定是否复用缓存
+  getCategories().catch(() => {})
 })
 </script>
 
@@ -135,6 +150,17 @@ onMounted(() => {
             </el-button>
           </template>
         </el-input>
+
+        <el-button
+          size="large"
+          plain
+          :icon="Refresh"
+          class="refresh-btn"
+          title="刷新最新列表"
+          @click="handleRefresh"
+        >
+          刷新
+        </el-button>
 
         <el-button
           v-if="hasActiveFilter"
@@ -271,8 +297,10 @@ onMounted(() => {
     }
   }
 
-  .reset-btn {
+  .reset-btn,
+  .refresh-btn {
     flex-shrink: 0;
+    margin-left: 0;
   }
 }
 

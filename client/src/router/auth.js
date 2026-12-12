@@ -1,23 +1,19 @@
-import Login from '@/Views/auth/login/index.vue'
-import Register from '@/Views/auth/register/index.vue'
-import ForgetPassword from '@/Views/auth/forgetpassword/index.vue'
-
 export default [
   {
     path: '/login',
     name: 'login',
-    component: Login
+    component: () => import('@/Views/auth/login/index.vue')
   },
 
   {
     path: '/register',
     name: 'register',
-    component: Register
+    component: () => import('@/Views/auth/register/index.vue')
   },
 
   {
     path: '/forgetpassword',
     name: 'forgetpassword',
-    component: ForgetPassword
+    component: () => import('@/Views/auth/forgetpassword/index.vue')
   }
 ]

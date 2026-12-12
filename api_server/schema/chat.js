@@ -1,29 +1,46 @@
 import joi from 'joi'
 
 /**
- * string() 值必须是字符串
- * alphanum() 值只能是包含 a-zA-Z0-9 的字符串
- * min(length) 字符串的最小长度
- * max(length) 字符串的最大长度
- * required() 值是必填项，不能为 undefined
- * pattern(正则表达式) 值必须符合正则表达式的规则
+ * 聊天消息校验规则（全中文提示）
  */
 
+const session_id = joi
+    .number()
+    .integer()
+    .min(1)
+    .required()
+    .messages({
+        'number.base': '会话编号格式不正确',
+        'number.integer': '会话编号格式不正确',
+        'number.min': '会话不存在或编号无效',
+        'any.required': '缺少会话编号'
+    })
 
-const session_id = joi.number().integer().min(1).required()
-const content = joi.string().min(1).max(255).required().trim()
+const content = joi
+    .string()
+    .trim()
+    .min(1)
+    .max(255)
+    .required()
+    .messages({
+        'string.base': '消息内容格式不正确',
+        'string.empty': '消息内容不能为空',
+        'string.min': '消息内容不能为空',
+        'string.max': '单条消息长度不能超过 255 个字符',
+        'any.required': '请输入消息内容'
+    })
 
 // 获取消息的校验规则
 export const getMessage_schema = {
-  query: {
-    session_id
-  }
+    query: {
+        session_id
+    }
 }
 
 // 发送消息的校验规则
 export const createSession_schema = {
-  body: {
-    session_id,
-    content
-  }
+    body: {
+        session_id,
+        content
+    }
 }

@@ -1,10 +1,8 @@
-import AdminLayout from '@/Views/layout/AdminLayout.vue'
-
 export default [
   {
     path: '/admin',
 
-    component: AdminLayout,
+    component: () => import('@/Views/layout/AdminLayout.vue'),
 
     redirect: '/admin/dashboard',
 

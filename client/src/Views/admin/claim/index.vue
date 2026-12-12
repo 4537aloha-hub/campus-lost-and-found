@@ -241,6 +241,8 @@ onMounted(() => {
                 :src="item.picture"
                 :preview-src-list="[item.picture]"
                 fit="cover"
+                lazy
+                loading="lazy"
                 preview-teleported
                 hide-on-click-modal
                 class="thumb-img"

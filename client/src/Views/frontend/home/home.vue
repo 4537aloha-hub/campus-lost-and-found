@@ -1,7 +1,8 @@
 <script setup>
-import { ref, onMounted, inject, watch } from 'vue'
+import { ref, onMounted, onActivated, onDeactivated, inject, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { WarningFilled, RefreshRight } from '@element-plus/icons-vue'
 import HomeBanner from '@/Views/frontend/home/components/HomeBanner.vue'
 import HomePanel from '@/Views/frontend/home/components/HomePanel.vue'
 import ItemCard from '@/Views/frontend/home/components/ItemCard.vue'
@@ -11,6 +12,8 @@ import FrontendNotice from '@/Views/frontend/home/components/FrontendNotice.vue'
 import { getItems } from '@/api/home'
 import { useUserStore } from '@/stores/modules/userstore'
 
+defineOptions({ name: 'Home' })
+
 const router = useRouter()
 const userStore = useUserStore()
 const openPublishDialog = inject('openPublishDialog', null)
@@ -19,18 +22,28 @@ const publishRefreshTick = inject('publishRefreshTick', null)
 const foundList = ref([])
 const lostList = ref([])
 const loading = ref(true)
+const loadError = ref(false)
+const errorMessage = ref('')
+
+// KeepAlive 状态管理：非激活态收到发布通知时延后至切回再刷新，避免后台并发请求
+const isActive = ref(true)
+const needsRefresh = ref(false)
 
 const skeletonList = [1, 2, 3, 4]
 
 const getData = async () => {
   loading.value = true
+  loadError.value = false
+  errorMessage.value = ''
   try {
     const res = await getItems()
-    const list = Array.isArray(res) ? res : []
+    const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : []
     foundList.value = list.filter((i) => i.type === 'found').slice(0, 8)
     lostList.value = list.filter((i) => i.type === 'lost').slice(0, 8)
   } catch (err) {
     console.error('首页获取物品列表失败:', err)
+    loadError.value = true
+    errorMessage.value = err?.message || '网络开小差了，加载失败'
   } finally {
     loading.value = false
   }
@@ -47,12 +60,28 @@ const handleQuickPublish = (defaultType) => {
 
 if (publishRefreshTick) {
   watch(publishRefreshTick, () => {
-    getData()
+    if (isActive.value) {
+      getData()
+    } else {
+      needsRefresh.value = true
+    }
   })
 }
 
 onMounted(() => {
   getData()
+})
+
+onActivated(() => {
+  isActive.value = true
+  if (needsRefresh.value) {
+    needsRefresh.value = false
+    getData()
+  }
+})
+
+onDeactivated(() => {
+  isActive.value = false
 })
 </script>
 
@@ -78,9 +107,19 @@ onMounted(() => {
         </template>
 
         <template #default>
-          <template v-if="foundList.length > 0">
+          <div v-if="loadError" class="panel-error">
+            <el-icon class="error-icon"><WarningFilled /></el-icon>
+            <p class="error-title">网络开小差了，加载失败</p>
+            <p class="error-desc">{{ errorMessage || '服务器响应较慢或网络连接异常，请稍后重试' }}</p>
+            <el-button type="primary" round :icon="RefreshRight" @click="getData">
+              重新加载
+            </el-button>
+          </div>
+
+          <template v-else-if="foundList.length > 0">
             <ItemCard v-for="item in foundList" :key="item.id" :item="item" />
           </template>
+
           <div v-else class="panel-empty">
             <el-empty description="暂无最新招领信息" :image-size="90">
               <el-button type="primary" round @click="handleQuickPublish('found')">
@@ -106,9 +145,19 @@ onMounted(() => {
         </template>
 
         <template #default>
-          <template v-if="lostList.length > 0">
+          <div v-if="loadError" class="panel-error">
+            <el-icon class="error-icon"><WarningFilled /></el-icon>
+            <p class="error-title">网络开小差了，加载失败</p>
+            <p class="error-desc">{{ errorMessage || '服务器响应较慢或网络连接异常，请稍后重试' }}</p>
+            <el-button type="primary" round :icon="RefreshRight" @click="getData">
+              重新加载
+            </el-button>
+          </div>
+
+          <template v-else-if="lostList.length > 0">
             <ItemCard v-for="item in lostList" :key="item.id" :item="item" />
           </template>
+
           <div v-else class="panel-empty">
             <el-empty description="暂无最新寻物启事" :image-size="90">
               <el-button type="primary" round @click="handleQuickPublish('lost')">
@@ -133,5 +182,37 @@ onMounted(() => {
   border-radius: 12px;
   border: 1px solid #ebeef5;
   padding: 24px 0;
+}
+
+.panel-error {
+  grid-column: 1 / -1;
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid #fee2e2;
+  padding: 40px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+
+  .error-icon {
+    font-size: 42px;
+    color: #f59e0b;
+    margin-bottom: 12px;
+  }
+
+  .error-title {
+    margin: 0 0 6px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #0f172a;
+  }
+
+  .error-desc {
+    margin: 0 0 18px;
+    font-size: 13.5px;
+    color: #64748b;
+  }
 }
 </style>

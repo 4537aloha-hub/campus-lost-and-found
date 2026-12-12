@@ -226,7 +226,7 @@ onUnmounted(() => {
         >
           <!-- 16:9 封面图区 -->
           <div class="cover-box" @click="openLightbox(item)">
-            <img :src="item.image_url" :alt="item.title" class="cover-img" />
+            <img :src="item.image_url" :alt="item.title" loading="lazy" class="cover-img" />
 
             <!-- 左上角磨砂玻璃排序权重 -->
             <span class="glass-pill sort-badge tabular-nums">

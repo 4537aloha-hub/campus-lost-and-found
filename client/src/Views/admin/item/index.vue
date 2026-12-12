@@ -288,6 +288,7 @@ onMounted(() => {
                   v-if="hasValidPicture(row.picture)"
                   :src="row.picture"
                   fit="cover"
+                  loading="lazy"
                   class="thumb-img"
                 >
                   <template #error>

@@ -1,6 +1,7 @@
 <script setup>
-import { ref, onMounted } from 'vue'
-import { getNoticeList } from '@/api/home'
+import { ref, computed, onMounted } from 'vue'
+import { storeToRefs } from 'pinia'
+import { usePublicDataStore } from '@/stores/modules/publicdata'
 
 const props = defineProps({
   title: {
@@ -9,7 +10,10 @@ const props = defineProps({
   }
 })
 
-const notices = ref([
+const publicDataStore = usePublicDataStore()
+const { notices: rawNotices } = storeToRefs(publicDataStore)
+
+const defaultNotices = [
   {
     id: 'default-1',
     title: '欢迎使用校园失物招领平台，拾金不昧、互助暖心',
@@ -18,7 +22,7 @@ const notices = ref([
     tagType: 'danger',
     date: ''
   }
-])
+]
 
 const detailDialogVisible = ref(false)
 const activeNotice = ref(null)
@@ -52,41 +56,45 @@ const openNoticeDetail = (item) => {
   detailDialogVisible.value = true
 }
 
+const notices = computed(() => {
+  const list = rawNotices.value || []
+  if (!Array.isArray(list) || list.length === 0) {
+    return defaultNotices
+  }
+  const sorted = [...list].sort((a, b) => {
+    const topDiff = (b.is_top || 0) - (a.is_top || 0)
+    if (topDiff !== 0) return topDiff
+    const tA = new Date(a.create_time || a.created_at || 0).getTime()
+    const tB = new Date(b.create_time || b.created_at || 0).getTime()
+    return tB - tA
+  })
+
+  return sorted.map((item, idx) => {
+    if (typeof item === 'string') {
+      return {
+        id: `notice-${idx}`,
+        title: item,
+        content: '',
+        tagText: '通知',
+        tagType: 'primary',
+        date: ''
+      }
+    }
+    const { tagText, tagType } = resolveNoticeTag(item)
+    return {
+      id: item.id ?? `notice-${idx}`,
+      title: item.title || item.content || '校园通知公告',
+      content: item.content || '',
+      tagText,
+      tagType,
+      date: formatDate(item.create_time || item.created_at || item.update_time)
+    }
+  })
+})
+
 const loadNotices = async () => {
   try {
-    const res = await getNoticeList()
-    const list = res?.data || []
-    if (Array.isArray(list) && list.length > 0) {
-      const sorted = [...list].sort((a, b) => {
-        const topDiff = (b.is_top || 0) - (a.is_top || 0)
-        if (topDiff !== 0) return topDiff
-        const tA = new Date(a.create_time || a.created_at || 0).getTime()
-        const tB = new Date(b.create_time || b.created_at || 0).getTime()
-        return tB - tA
-      })
-
-      notices.value = sorted.map((item, idx) => {
-        if (typeof item === 'string') {
-          return {
-            id: `notice-${idx}`,
-            title: item,
-            content: '',
-            tagText: '通知',
-            tagType: 'primary',
-            date: ''
-          }
-        }
-        const { tagText, tagType } = resolveNoticeTag(item)
-        return {
-          id: item.id ?? `notice-${idx}`,
-          title: item.title || item.content || '校园通知公告',
-          content: item.content || '',
-          tagText,
-          tagType,
-          date: formatDate(item.create_time || item.created_at || item.update_time)
-        }
-      })
-    }
+    await publicDataStore.fetchNotices()
   } catch (err) {
     console.error('获取公告失败:', err)
   }

@@ -1,35 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import FrontLayout from '@/Views/layout/FrontedLayout.vue'
+import Home from '@/Views/frontend/home/home.vue'
 import authRoutes from './auth.js'
 import adminRoutes from './admin.js'
 import { useUserStore } from '@/stores/modules/userstore'
-
-import Home from '@/Views/frontend/home/home.vue'
-import Lost from '@/Views/frontend/lost/index.vue'
-import Publish from '@/Views/frontend/publish/index.vue'
-import DetailPage from '@/Views/frontend/detail/detailpage.vue'
-
-import UserLayoutContainer from '@/Views/frontend/user/UserLayoutContainer.vue'
-
-import UserInfo from '@/Views/frontend/user/components/UserInfo.vue'
-import EditUserInfo from '@/Views/frontend/user/components/EditUserInfo.vue'
-
-import UserSecurity from '@/Views/frontend/user/UserSecurity.vue'
-import UpdatePassword from '@/Views/frontend/user/components/edit_userinfo_components/UpdatePassword.vue'
-
-import VerifyOldEmail from '@/Views/frontend/user/components/edit_userinfo_components/VerifyOldEmail.vue'
-import VerifyPwdEmail from '@/Views/frontend/user/components/edit_userinfo_components/VerifyPwdEmail.vue'
-import UpdateEmail from '@/Views/frontend/user/components/edit_userinfo_components/UpdateEmail.vue'
-import NewEmailVerify from '@/Views/frontend/user/components/edit_userinfo_components/NewEmailVerify.vue'
-
-import UserClaim from '@/Views/frontend/user/UserClaim.vue'
-import ClaimHistory from '@/Views/frontend/user/components/ClaimHistory.vue'
-import PendingClaims from '@/Views/frontend/user/components/PendingClaims.vue'
-import MyApply from '@/Views/frontend/user/components/MyApply.vue'
-
-import FoundItem from '@/Views/frontend/user/components/FoundItem.vue'
-import LostItem from '@/Views/frontend/user/components/LostItem.vue'
-import ChatPage from '@/Views/frontend/user/components/ChatPage.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -39,200 +13,205 @@ const router = createRouter({
     // 管理员路由
     ...adminRoutes,
 
-  {
-    path: '/',
-    component: FrontLayout,
-    redirect: '/home',
+    {
+      path: '/',
+      component: FrontLayout,
+      redirect: '/home',
 
-    children: [
-      {
-        path: 'home',
-        name: 'home',
-        component: Home
-      },
-
-      {
-        path: 'lost',
-        name: 'lost',
-        component: Lost
-      },
-
-      {
-        path: 'publish',
-        name: 'publish',
-        component: Publish
-      },
-
-      {
-        path: 'detail/:type/:id',
-        name: 'detail',
-        component: DetailPage
-      },
-
-      // 用户中心
-      {
-        path: 'user',
-        component: UserLayoutContainer,
-        redirect: '/user/profile',
-
-        meta: {
-          requiresAuth: true
+      children: [
+        {
+          path: 'home',
+          name: 'home',
+          component: Home
         },
 
-        children: [
-          {
-            path: 'profile',
-            name: 'userinfo',
-            component: UserInfo,
-            meta: {
-              title: '基本资料'
-            }
+        {
+          path: 'lost',
+          name: 'lost',
+          component: () => import('@/Views/frontend/lost/index.vue')
+        },
+
+        {
+          path: 'publish',
+          name: 'publish',
+          component: () => import('@/Views/frontend/publish/index.vue')
+        },
+
+        {
+          path: 'detail/:type/:id',
+          name: 'detail',
+          component: () => import('@/Views/frontend/detail/detailpage.vue')
+        },
+
+        // 用户中心（全部路由懒加载）
+        {
+          path: 'user',
+          component: () => import('@/Views/frontend/user/UserLayoutContainer.vue'),
+          redirect: '/user/profile',
+
+          meta: {
+            requiresAuth: true
           },
 
-          {
-            path: 'profile/edit',
-            name: 'edituserinfo',
-            component: EditUserInfo,
-            meta: {
-              title: '编辑资料',
-              breadcrumb: ['基本资料', '编辑资料']
-            }
-          },
-
-          {
-            path: 'security',
-            name: 'usersecurity',
-            component: UserSecurity,
-            meta: {
-              title: '账号安全'
-            }
-          },
-
-          {
-            path: 'security/password/verify',
-            name: 'verifypwdemail',
-            component: VerifyPwdEmail,
-            meta: {
-              title: '验证邮箱',
-              breadcrumb: ['账号安全', '验证邮箱']
-            }
-          },
-
-          {
-            path: 'security/password',
-            name: 'updatepassword',
-            component: UpdatePassword,
-            meta: {
-              title: '修改密码',
-              breadcrumb: ['账号安全', '验证邮箱', '修改密码']
-            }
-          },
-
-          {
-            path: 'security/email/verify',
-            name: 'verifyoldemail',
-            component: VerifyOldEmail,
-            meta: {
-              title: '验证原邮箱',
-              breadcrumb: ['账号安全', '验证原邮箱']
-            }
-          },
-
-          {
-            path: 'security/email/new',
-            name: 'updateemail',
-            component: UpdateEmail,
-            meta: {
-              title: '设置新邮箱',
-              breadcrumb: [
-                '账号安全',
-                '验证原邮箱',
-                '设置新邮箱'
-              ]
-            }
-          },
-
-          {
-            path: 'security/email/confirm',
-            name: 'newemailverify',
-            component: NewEmailVerify,
-            meta: {
-              title: '验证新邮箱',
-              breadcrumb: [
-                '账号安全',
-                '验证原邮箱',
-                '设置新邮箱',
-                '验证新邮箱'
-              ]
-            }
-          },
-
-          {
-            path: 'lost',
-            name: 'lostitem',
-            component: LostItem,
-            meta: {
-              title: '我丢失的'
-            }
-          },
-
-          {
-            path: 'found',
-            name: 'founditem',
-            component: FoundItem,
-            meta: {
-              title: '我发布的'
-            }
-          },
-
-          {
-            path: 'chats',
-            name: 'chatpage',
-            component: ChatPage,
-            meta: {
-              title: '我的会话'
-            }
-          },
-
-          {
-            path: 'claims',
-            name: 'claims',
-            component: UserClaim,
-            meta: {
-              title: '我的认领'
-            },
-            children:[
-              {
-                path: 'pending',
-                name: 'pendingclaims',
-                component: PendingClaims,
-                meta: {
-                  title: '待处理认领'
-                }
-              },
-              {
-                path: 'history',
-                name: 'claimhistory',
-                component: ClaimHistory,
-                meta: {
-                  title: '认领历史'
-                }
-              },
-              {
-                path: 'myclaims',
-                name: 'apply',
-                component: MyApply,
-                meta: {
-                  title: '我的申请'
-                }
+          children: [
+            {
+              path: 'profile',
+              name: 'userinfo',
+              component: () => import('@/Views/frontend/user/components/UserInfo.vue'),
+              meta: {
+                title: '基本资料'
               }
-            ]
-          }
-        ]
-      }
-    ]
-  }
-]
+            },
+
+            {
+              path: 'profile/edit',
+              name: 'edituserinfo',
+              component: () => import('@/Views/frontend/user/components/EditUserInfo.vue'),
+              meta: {
+                title: '编辑资料',
+                breadcrumb: ['基本资料', '编辑资料']
+              }
+            },
+
+            {
+              path: 'security',
+              name: 'usersecurity',
+              component: () => import('@/Views/frontend/user/UserSecurity.vue'),
+              meta: {
+                title: '账号安全'
+              }
+            },
+
+            {
+              path: 'security/password/verify',
+              name: 'verifypwdemail',
+              component: () =>
+                import('@/Views/frontend/user/components/edit_userinfo_components/VerifyPwdEmail.vue'),
+              meta: {
+                title: '验证邮箱',
+                breadcrumb: ['账号安全', '验证邮箱']
+              }
+            },
+
+            {
+              path: 'security/password',
+              name: 'updatepassword',
+              component: () =>
+                import('@/Views/frontend/user/components/edit_userinfo_components/UpdatePassword.vue'),
+              meta: {
+                title: '修改密码',
+                breadcrumb: ['账号安全', '验证邮箱', '修改密码']
+              }
+            },
+
+            {
+              path: 'security/email/verify',
+              name: 'verifyoldemail',
+              component: () =>
+                import('@/Views/frontend/user/components/edit_userinfo_components/VerifyOldEmail.vue'),
+              meta: {
+                title: '验证原邮箱',
+                breadcrumb: ['账号安全', '验证原邮箱']
+              }
+            },
+
+            {
+              path: 'security/email/new',
+              name: 'updateemail',
+              component: () =>
+                import('@/Views/frontend/user/components/edit_userinfo_components/UpdateEmail.vue'),
+              meta: {
+                title: '设置新邮箱',
+                breadcrumb: [
+                  '账号安全',
+                  '验证原邮箱',
+                  '设置新邮箱'
+                ]
+              }
+            },
+
+            {
+              path: 'security/email/confirm',
+              name: 'newemailverify',
+              component: () =>
+                import('@/Views/frontend/user/components/edit_userinfo_components/NewEmailVerify.vue'),
+              meta: {
+                title: '验证新邮箱',
+                breadcrumb: [
+                  '账号安全',
+                  '验证原邮箱',
+                  '设置新邮箱',
+                  '验证新邮箱'
+                ]
+              }
+            },
+
+            {
+              path: 'lost',
+              name: 'lostitem',
+              component: () => import('@/Views/frontend/user/components/LostItem.vue'),
+              meta: {
+                title: '我丢失的'
+              }
+            },
+
+            {
+              path: 'found',
+              name: 'founditem',
+              component: () => import('@/Views/frontend/user/components/FoundItem.vue'),
+              meta: {
+                title: '我发布的'
+              }
+            },
+
+            {
+              path: 'chats',
+              name: 'chatpage',
+              component: () => import('@/Views/frontend/user/components/ChatPage.vue'),
+              meta: {
+                title: '我的会话'
+              }
+            },
+
+            {
+              path: 'claims',
+              name: 'claims',
+              component: () => import('@/Views/frontend/user/UserClaim.vue'),
+              meta: {
+                title: '我的认领'
+              },
+              children: [
+                {
+                  path: 'pending',
+                  name: 'pendingclaims',
+                  component: () => import('@/Views/frontend/user/components/PendingClaims.vue'),
+                  meta: {
+                    title: '待处理认领'
+                  }
+                },
+                {
+                  path: 'history',
+                  name: 'claimhistory',
+                  component: () => import('@/Views/frontend/user/components/ClaimHistory.vue'),
+                  meta: {
+                    title: '认领历史'
+                  }
+                },
+                {
+                  path: 'myclaims',
+                  name: 'apply',
+                  component: () => import('@/Views/frontend/user/components/MyApply.vue'),
+                  meta: {
+                    title: '我的申请'
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
 })
 
 // 路由守卫
