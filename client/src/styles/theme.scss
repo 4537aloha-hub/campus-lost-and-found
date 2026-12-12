@@ -1,0 +1,134 @@
+:root {
+  /* 学院蓝主色体系 */
+  --el-color-primary: #2563eb;
+  --el-color-primary-light-3: #60a5fa;
+  --el-color-primary-light-5: #93c5fd;
+  --el-color-primary-light-7: #bfdbfe;
+  --el-color-primary-light-8: #dbeafe;
+  --el-color-primary-light-9: #eff6ff;
+  --el-color-primary-dark-2: #1d4ed8;
+
+  /* 语义色 */
+  --el-color-success: #10b981;
+  --el-color-warning: #f59e0b;
+  --el-color-danger: #ef4444;
+  --el-color-info: #64748b;
+
+  /* 圆角与边框 */
+  --el-border-radius-base: 8px;
+  --el-border-radius-small: 6px;
+  --el-border-color-lighter: #ebeef5;
+
+  /* 自定义全局设计变量 */
+  --campus-bg: #f5f7fa;
+  --campus-card-bg: #ffffff;
+  --campus-border: #ebeef5;
+  --campus-card-radius: 12px;
+  --campus-text-primary: #1e293b;
+  --campus-text-regular: #475569;
+  --campus-text-secondary: #94a3b8;
+  --campus-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.04);
+  --campus-shadow-hover: 0 12px 24px -6px rgba(37, 99, 235, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.05);
+  --campus-transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--campus-bg);
+  color: var(--campus-text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* 统一卡片基类 */
+.campus-card {
+  background: var(--campus-card-bg);
+  border-radius: var(--campus-card-radius);
+  border: 1px solid var(--campus-border);
+  box-shadow: var(--campus-shadow-sm);
+  transition: var(--campus-transition);
+}
+
+.campus-card-hover {
+  &:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--campus-shadow-hover);
+    border-color: #dbeafe;
+  }
+}
+
+/* 统一弹窗圆角与视觉 */
+.el-dialog {
+  border-radius: 16px !important;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.15) !important;
+}
+
+.el-dialog__header {
+  padding: 20px 24px 12px !important;
+  margin-right: 0 !important;
+}
+
+.el-dialog__body {
+  padding: 12px 24px 20px !important;
+}
+
+.el-dialog__footer {
+  padding: 12px 24px 20px !important;
+  border-top: 1px solid #f1f5f9;
+}
+
+/* 统一表格美感 */
+.el-table {
+  --el-table-border-color: #f1f5f9;
+  --el-table-header-bg-color: #f8fafc;
+  --el-table-row-hover-bg-color: #f8fafc;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.el-table th.el-table__cell {
+  font-weight: 600;
+  color: #475569;
+  font-size: 13px;
+}
+
+/* 统一分页主题 */
+.el-pagination.is-background .el-pager li.is-active {
+  background-color: var(--el-color-primary) !important;
+}
+
+/* 滚动条美化 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}

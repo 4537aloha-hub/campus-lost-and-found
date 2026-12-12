@@ -258,8 +258,11 @@ router.beforeEach(async (to, from, next) => {
   if (token && userInfo) {
     const role = userInfo.role
 
-    // 管理员权限
-    if (role === 'admin' && !to.path.startsWith('/admin')) {
+    // 管理员权限：默认登录后进入后台；若主动点击“返回前台”则允许浏览前台
+    if (role === 'admin' && to.path.startsWith('/admin')) {
+      sessionStorage.removeItem('adminViewFrontend')
+    }
+    if (role === 'admin' && !to.path.startsWith('/admin') && sessionStorage.getItem('adminViewFrontend') !== '1') {
       next('/admin/dashboard')
       return
     }

@@ -11,7 +11,7 @@ export const getUserInfoHandler = async (req, res) => {
     }
 
     const sql = `
-        select id, student_id, username, phone, email,avatar, college, major, role, grade 
+        select id, student_id, username, phone, email, avatar, college, major, role, grade, create_time 
         from users 
         where id = ?
     `

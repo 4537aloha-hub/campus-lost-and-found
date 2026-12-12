@@ -1,15 +1,17 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import { UploadCloud, RefreshCw, Link2 } from 'lucide-vue-next'
 import { useUserStore } from '@/stores/modules/userstore'
 import { addBanner, updateBanner } from '@/api/admin'
-import request, { uploadRequest } from '@/utils/request'
+import { uploadRequest } from '@/utils/request'
 
 const emit = defineEmits(['success'])
 
 const userStore = useUserStore()
 
 const dialogVisible = ref(false)
+const submitting = ref(false)
 
 // 用于存储本地上传的图片文件
 const imageFile = ref(null)
@@ -22,14 +24,20 @@ const defaultForm = {
   image_url: '',
   link_url: '',
   sort: 0,
-  status: 1,
+  status: 1
 }
 
 const formData = ref({ ...defaultForm })
-
 const previewImg = ref('')
 
+const revokeBlobPreview = () => {
+  if (previewImg.value && previewImg.value.startsWith('blob:')) {
+    URL.revokeObjectURL(previewImg.value)
+  }
+}
+
 const resetForm = () => {
+  revokeBlobPreview()
   formData.value = { ...defaultForm }
   previewImg.value = ''
   imageFile.value = null
@@ -38,47 +46,43 @@ const resetForm = () => {
 const open = (row = {}) => {
   resetForm()
 
-  if (row.id) {
+  if (row && row.id) {
     formData.value = {
       ...defaultForm,
       ...row,
+      link_url: row.link_url || ''
     }
-
-    previewImg.value = row.image_url
+    previewImg.value = row.image_url || ''
   }
 
   dialogVisible.value = true
 }
 
 defineExpose({
-  open,
+  open
 })
 
 const onSelectBannerImageFile = (file) => {
+  if (!file?.raw) return
   imageFile.value = file.raw
-
-  if (previewImg.value && previewImg.value.startsWith('blob:')) {
-    URL.revokeObjectURL(previewImg.value)
-  }
-
+  revokeBlobPreview()
   previewImg.value = URL.createObjectURL(file.raw)
 }
 
-// 上传轮播图图片
+// 上传轮播图图片（保留原有接口与鉴权逻辑）
 const uploadBannerImage = async () => {
   if (!imageFile.value) {
     return formData.value.image_url
   }
 
   const formDataUpload = new FormData()
-
   formDataUpload.append('file', imageFile.value)
 
   const res = await uploadRequest.post(uploadBannerImageUrl, formDataUpload, {
     headers: {
       Authorization: userStore.token,
-      'Content-Type': 'multipart/form-data',
-    },
+      'Content-Type': 'multipart/form-data'
+    }
   })
 
   if (res.status !== 0) {
@@ -93,6 +97,7 @@ const submitForm = async () => {
     return ElMessage.warning('请输入标题')
   }
 
+  submitting.value = true
   try {
     // 如果重新选择了图片，这里才上传
     if (imageFile.value) {
@@ -103,69 +108,300 @@ const submitForm = async () => {
       return ElMessage.warning('请上传图片')
     }
 
-    if (formData.value.id) {
-      await updateBanner(formData.value.id, formData.value)
+    const payload = {
+      ...formData.value,
+      title: formData.value.title.trim(),
+      link_url: formData.value.link_url ? formData.value.link_url.trim() : ''
+    }
+
+    if (payload.id) {
+      await updateBanner(payload.id, payload)
       ElMessage.success('修改成功')
     } else {
-      await addBanner(formData.value)
+      await addBanner(payload)
       ElMessage.success('新增成功')
     }
 
     dialogVisible.value = false
-
     emit('success')
   } catch (e) {
-    ElMessage.error(e.message || '上传失败')
+    if (!e?._toastShown) {
+      ElMessage.error(e.message || '上传失败')
+    }
+  } finally {
+    submitting.value = false
   }
 }
-</script>
-<template>
-  <el-dialog v-model="dialogVisible" :title="formData.id ? '编辑轮播图' : '新增轮播图'" width="600">
-    <el-form :model="formData" label-width="90">
-      <el-form-item label="标题">
-        <el-input v-model="formData.title" />
-      </el-form-item>
 
-      <el-form-item label="图片">
+onUnmounted(() => {
+  revokeBlobPreview()
+})
+</script>
+
+<template>
+  <el-dialog
+    v-model="dialogVisible"
+    :title="formData.id ? '编辑轮播图' : '新增轮播图'"
+    width="540px"
+    class="admin-saas-dialog"
+    :close-on-click-modal="false"
+    destroy-on-close
+  >
+    <el-form :model="formData" label-position="top" class="banner-form">
+      <!-- 16:9 拖拽/点击封面上传区 -->
+      <el-form-item label="轮播封面图（16:9）" required>
         <el-upload
+          drag
           action="#"
+          accept="image/*"
           :auto-upload="false"
           :show-file-list="false"
           :on-change="onSelectBannerImageFile"
+          class="banner-uploader"
         >
-          <el-button type="primary"> 上传图片 </el-button>
+          <div v-if="previewImg" class="upload-preview-stage">
+            <img :src="previewImg" alt="轮播图预览" class="preview-cover" />
+            <div class="replace-overlay">
+              <span class="replace-pill">
+                <RefreshCw :size="15" :stroke-width="1.75" />
+                <span>点击或拖拽替换图片</span>
+              </span>
+            </div>
+          </div>
+
+          <div v-else class="upload-empty-stage">
+            <div class="upload-icon-badge">
+              <UploadCloud :size="22" :stroke-width="1.75" />
+            </div>
+            <div class="upload-title">点击或将图片拖拽至此处上传</div>
+            <div class="upload-sub">推荐 16:9 宽屏比例（如 1920×1080），支持 JPG / PNG / WebP</div>
+          </div>
         </el-upload>
-
-        <img v-if="previewImg" :src="previewImg" class="upload-preview" />
       </el-form-item>
 
-      <el-form-item label="链接">
-        <el-input v-model="formData.link_url" />
+      <!-- 标题 -->
+      <el-form-item label="轮播标题" required>
+        <el-input
+          v-model="formData.title"
+          placeholder="请输入轮播图展示标题"
+          maxlength="60"
+        />
       </el-form-item>
 
-      <el-form-item label="排序">
-        <el-input-number v-model="formData.sort" />
+      <!-- 跳转链接 -->
+      <el-form-item label="跳转链接（选填）">
+        <el-input
+          v-model="formData.link_url"
+          placeholder="例如 /lost 或 https://example.com，留空表示无跳转"
+          clearable
+        >
+          <template #prefix>
+            <Link2 :size="15" :stroke-width="1.75" class="prefix-icon" />
+          </template>
+        </el-input>
       </el-form-item>
 
-      <el-form-item label="状态">
-        <el-switch v-model="formData.status" :active-value="1" :inactive-value="0" />
-      </el-form-item>
+      <!-- 排序权重与显示状态双列对齐 -->
+      <div class="form-row-2col">
+        <el-form-item label="排序权重（数值越小越靠前）">
+          <el-input-number
+            v-model="formData.sort"
+            :min="0"
+            :max="999"
+            controls-position="right"
+            class="sort-input"
+          />
+        </el-form-item>
+
+        <el-form-item label="前台显示状态">
+          <div class="status-switch-box">
+            <el-switch
+              v-model="formData.status"
+              :active-value="1"
+              :inactive-value="0"
+            />
+            <span :class="['switch-label', formData.status === 1 ? 'active' : 'muted']">
+              {{ formData.status === 1 ? '显示中' : '已隐藏' }}
+            </span>
+          </div>
+        </el-form-item>
+      </div>
     </el-form>
 
     <template #footer>
-      <el-button @click="dialogVisible = false"> 取消 </el-button>
-
-      <el-button type="primary" @click="submitForm"> 保存 </el-button>
+      <el-button @click="dialogVisible = false">取消</el-button>
+      <el-button type="primary" :loading="submitting" @click="submitForm">
+        {{ formData.id ? '保存修改' : '确认新增' }}
+      </el-button>
     </template>
   </el-dialog>
 </template>
+
 <style scoped lang="scss">
-.upload-preview {
+.banner-form {
+  :deep(.el-form-item) {
+    margin-bottom: 16px;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  :deep(.el-form-item__label) {
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+    padding-bottom: 6px;
+  }
+}
+
+.banner-uploader {
   width: 100%;
-  margin-top: 12px;
-  border-radius: 10px;
-  border: 1px solid #ebeef5;
-  max-height: 220px;
-  object-fit: cover;
+
+  :deep(.el-upload) {
+    width: 100%;
+    display: block;
+  }
+
+  :deep(.el-upload-dragger) {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    padding: 0;
+    border-radius: 12px;
+    border: 1.5px dashed #cbd5e1;
+    background: #f8fafc;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+
+    &:hover,
+    &.is-dragover {
+      border-color: #2563eb;
+      background: #eff6ff;
+    }
+  }
+}
+
+.upload-empty-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px;
+  text-align: center;
+
+  .upload-icon-badge {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: #eff6ff;
+    color: #2563eb;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 2px;
+  }
+
+  .upload-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1e293b;
+  }
+
+  .upload-sub {
+    font-size: 12px;
+    color: #94a3b8;
+    line-height: 1.4;
+  }
+}
+
+.upload-preview-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+
+  .preview-cover {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .replace-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.48);
+    backdrop-filter: blur(2px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: all 0.2s ease;
+  }
+
+  &:hover .replace-overlay {
+    opacity: 1;
+  }
+
+  .replace-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.94);
+    color: #0f172a;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+  }
+}
+
+.prefix-icon {
+  color: #94a3b8;
+}
+
+.form-row-2col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.sort-input {
+  width: 100%;
+
+  :deep(.el-input__wrapper) {
+    border-radius: 8px;
+  }
+}
+
+.status-switch-box {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  .switch-label {
+    font-size: 13px;
+    font-weight: 500;
+
+    &.active {
+      color: #059669;
+    }
+
+    &.muted {
+      color: #94a3b8;
+    }
+  }
+}
+
+@media (max-width: 560px) {
+  .form-row-2col {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

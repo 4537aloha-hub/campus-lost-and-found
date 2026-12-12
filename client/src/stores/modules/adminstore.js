@@ -1,10 +1,12 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
+import { getItemData } from "@/api/admin";
 
 export const useAdminStore = defineStore("admin", () => {
 
     const adminInfo = ref(null)
     const adminToken = ref('')
+    const pendingAuditCount = ref(0)
 
     // 获取用户信息
     const FetAdminInfo = async () => {
@@ -22,11 +24,34 @@ export const useAdminStore = defineStore("admin", () => {
       adminInfo.value = data
     }
 
+    // 获取当前待审核数量（用于侧边栏、顶栏消息铃铛及认领审核页同步）
+    const fetchPendingAuditCount = async () => {
+      try {
+        const res = await getItemData({
+          page: 1,
+          size: 1,
+          audit_status: 0
+        })
+        if (res && res.status === 0 && res.data) {
+          pendingAuditCount.value = Number(res.data.total || 0)
+        }
+      } catch (err) {
+        console.error('获取待审核数量失败:', err)
+      }
+    }
+
+    const setPendingAuditCount = (count) => {
+      pendingAuditCount.value = Math.max(0, Number(count || 0))
+    }
+
     return {
       adminInfo,
       adminToken,
+      pendingAuditCount,
       setAdminToken,
       setAdminInfo,
       FetAdminInfo,
+      fetchPendingAuditCount,
+      setPendingAuditCount,
     }
 })

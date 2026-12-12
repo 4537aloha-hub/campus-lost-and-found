@@ -1,24 +1,22 @@
 <script setup>
-import { useRouter, useRoute } from 'vue-router';
 import { computed, ref, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { Message } from '@element-plus/icons-vue'
 import { sendEmailCode } from '@/api/user'
 import { useUserStore } from '@/stores/modules/userstore'
-import { ElMessage } from 'element-plus'
-import Breadcrumbs from '@/Views/components/Breadcrumbs.vue';
+import Breadcrumbs from '@/Views/components/Breadcrumbs.vue'
 
 const userStore = useUserStore()
-
-// 导入路由
-const route = useRoute();
-const router = useRouter();
+const route = useRoute()
+const router = useRouter()
 
 const email = ref('')
-const disabled = computed(() => !email.value)
+const sending = ref(false)
+const disabled = computed(() => !email.value.trim())
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-// 页面加载时检查是否已经完成旧邮箱验证
 onMounted(() => {
-  // 如果用户没有完成旧邮箱验证，强制跳转到验证页面
   if (userStore.updateEmailStep < 1) {
     ElMessage.warning('请先验证原邮箱')
     router.replace({ name: 'verifyoldemail' })
@@ -26,92 +24,121 @@ onMounted(() => {
 })
 
 const sendCode = async () => {
-  if (!emailPattern.test(email.value)) {
+  const targetEmail = email.value.trim()
+  if (!emailPattern.test(targetEmail)) {
     ElMessage.error('请输入正确的邮箱格式')
     return
   }
 
+  sending.value = true
   try {
     await sendEmailCode({
-      email: email.value,
-      type:'bind'
+      email: targetEmail,
+      type: 'bind'
     })
-    // 设置步骤为2（新邮箱输入完成）
     userStore.setUpdateEmailStep(2)
-    ElMessage.success('验证码发送成功')
-    // 使用 replace 替换当前历史记录，防止后退
-    router.replace({ name: 'newemailverify', query: { email: email.value } })
+    ElMessage.success('验证码已发送至新邮箱')
+    router.replace({ name: 'newemailverify', query: { email: targetEmail } })
   } catch (error) {
-    ElMessage.error(error.message)
+    ElMessage.error(error?.message || '发送验证码失败')
+  } finally {
+    sending.value = false
   }
 }
 </script>
-<template>
-  <div class="container">
 
-    <div class="set-email">
-      <Breadcrumbs v-if="route.meta?.breadcrumb" />
-      <div class="set-email-title">新邮箱设置</div>
-      <div class="common-flow-info">当前你正在修改登陆邮箱, 请先输入新的邮箱</div>
-      <div class="common-flow-cnt">
-        <el-input
-          v-model="email"
-          placeholder="请输入新邮箱" />
-      </div>
-      <div class="common-flow-btn">
-        <el-button :class="{ active: !disabled }" :disabled="disabled" type="primary" style="width: 100%;" @click="sendCode">获取验证码</el-button>
+<template>
+  <div class="verify-card campus-card">
+    <Breadcrumbs v-if="route.meta?.breadcrumb" />
+
+    <div class="verify-inner">
+      <el-steps :active="1" align-center finish-status="success" class="flow-steps">
+        <el-step title="验证原邮箱" />
+        <el-step title="设置新邮箱" />
+        <el-step title="完成绑定" />
+      </el-steps>
+
+      <div class="flow-head">
+        <div class="flow-icon">
+          <el-icon><Message /></el-icon>
         </div>
+        <h2>设置新邮箱</h2>
+        <p>请输入您要绑定的新邮箱地址，我们将向该邮箱发送验证邮件</p>
       </div>
+
+      <el-input
+        v-model="email"
+        size="large"
+        placeholder="请输入新邮箱，例如 name@campus.edu.cn"
+        :prefix-icon="Message"
+        clearable
+        @keyup.enter="sendCode"
+      />
+
+      <div class="flow-actions">
+        <el-button
+          type="primary"
+          size="large"
+          round
+          style="width: 100%"
+          :loading="sending"
+          :disabled="disabled"
+          @click="sendCode"
+        >
+          发送验证码并继续
+        </el-button>
+      </div>
+    </div>
   </div>
 </template>
+
 <style scoped lang="scss">
-.container {
-  background: #fff;
-  display: flex;
-  position: relative;
-  justify-content: center;
+.verify-card {
   width: 100%;
-  max-width: 1240px;
-  .set-email {
-    width: 340px;
-    padding: 80px 0 120px;
-    margin: 0 auto;
+  padding: 24px 28px 44px;
+}
 
-    .set-email-title {
-      margin-top: 52px;
-      font-size: 22px;
-      line-height: 31px;
-      font-weight: 600;
-    }
-    .common-flow-info {
-      margin-top: 12px;
-      color: #61666d;
-      font-size: 12px;
-      line-height: 21px;
-      font-weight: 400;
-    }
-    .common-flow-cnt {
-      margin-top: 24px;
+.verify-inner {
+  max-width: 440px;
+  margin: 18px auto 0;
+}
 
-      .el-input {
-        position: relative;
-        font-size: 14px;
-      }
-    }
-    .common-flow-btn {
-      width: 100%;
-      margin-top: 40px;
+.flow-steps {
+  margin-bottom: 32px;
+}
 
-      .el-button {
-        color: #fff;
-        background-color: #80d7f6;
-        border-color: #80d7f6;
-      }
-      .el-button.active {
-        background-color: #409eff;
-        border-color: #409eff;
-      }
-    }
+.flow-head {
+  text-align: center;
+  margin-bottom: 26px;
+
+  .flow-icon {
+    width: 52px;
+    height: 52px;
+    margin: 0 auto 14px;
+    border-radius: 14px;
+    background: #eff6ff;
+    color: #2563eb;
+    font-size: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
+
+  h2 {
+    margin: 0 0 8px;
+    font-size: 20px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  p {
+    margin: 0;
+    font-size: 13.5px;
+    color: #64748b;
+  }
+}
+
+.flow-actions {
+  margin-top: 24px;
 }
 </style>

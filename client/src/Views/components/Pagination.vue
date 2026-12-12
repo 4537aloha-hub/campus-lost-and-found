@@ -1,5 +1,4 @@
 <script setup>
-import {defineProps, defineEmits} from 'vue'
 defineProps({
   total: {
     type: Number,
@@ -7,7 +6,7 @@ defineProps({
   },
   params: {
     type: Object,
-    default: () => ({})
+    default: () => ({ pageNum: 1, pageSize: 12 })
   }
 })
 
@@ -16,22 +15,25 @@ const emit = defineEmits(['page-change'])
 const onPageChange = (page) => {
   emit('page-change', page)
 }
-
-
 </script>
+
 <template>
-  <div class="pagination">
+  <div v-if="total > 0" class="pagination">
     <el-pagination
       v-model:current-page="params.pageNum"
       :page-size="params.pageSize"
-      :background=true
-      layout="jumper, total, prev, pager, next"
+      background
+      layout="total, prev, pager, next, jumper"
+      :total="total"
       @current-change="onPageChange"
-      :total="total" />
+    />
   </div>
 </template>
+
 <style lang="scss" scoped>
-.pagination{
-  margin-top: 20px;
+.pagination {
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
 }
 </style>

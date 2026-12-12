@@ -1,61 +1,47 @@
 <script setup>
 import { ref } from 'vue'
-// 导入更新用户密码接口
-import { updatePassword } from '@/api/user'
-// 导入用户仓库
-import { useUserStore } from '@/stores/modules/userstore'
-import Breadcrumbs from '@/Views/components/Breadcrumbs.vue';
 import { useRoute, useRouter } from 'vue-router'
-// 导入路由
-const route = useRoute();
-const router = useRouter();
+import { ElMessage } from 'element-plus'
+import { Lock } from '@element-plus/icons-vue'
+import { updatePassword } from '@/api/user'
+import { useUserStore } from '@/stores/modules/userstore'
+import Breadcrumbs from '@/Views/components/Breadcrumbs.vue'
 
-// 提供用户仓库实例
+const route = useRoute()
+const router = useRouter()
 const userStore = useUserStore()
 
-// 提供表单引用
 const formRef = ref(null)
+const submitting = ref(false)
 
-// 提供提交密码的表单
 const pwdForm = ref({
-  oldPwd:'',
-  newPwd:'',
-  confirmPwd:''
+  oldPwd: '',
+  newPwd: '',
+  confirmPwd: ''
 })
 
 const rules = {
-  oldPwd: [
-    { required: true, message: '请输入旧密码', trigger: 'blur' }
-  ],
+  oldPwd: [{ required: true, message: '请输入原密码', trigger: 'blur' }],
   newPwd: [
     { required: true, message: '请输入新密码', trigger: 'blur' },
-    { min: 6, message: '新密码长度不能小于6位', trigger: 'blur' },
+    { min: 6, message: '新密码长度不能小于 6 位', trigger: 'blur' },
     {
       validator: (rule, value, callback) => {
-        // 校验新密码是否和旧密码相同
-        if (value === pwdForm.value.oldPwd) {
-          callback(new Error('新密码不能和旧密码相同'))
+        if (value && value === pwdForm.value.oldPwd) {
+          callback(new Error('新密码不能与原密码相同'))
           return
         }
-
         callback()
-      }
+      },
+      trigger: 'blur'
     }
   ],
   confirmPwd: [
-    { required: true, message: '请确认新密码', trigger: 'blur' },
+    { required: true, message: '请再次输入新密码', trigger: 'blur' },
     {
       validator: (rule, value, callback) => {
-        if (!pwdForm.value.newPwd) {
-          callback(new Error('请先输入新密码'))
-          return
-        }
-        if(!value) {
-          callback(new Error('请确认新密码'))
-          return
-        }
         if (value !== pwdForm.value.newPwd) {
-          callback(new Error('新密码和确认密码不一致'))
+          callback(new Error('两次输入的新密码不一致'))
         } else {
           callback()
         }
@@ -65,79 +51,149 @@ const rules = {
   ]
 }
 
-// 提交修改密码请求操作
 const onChangePassword = async () => {
   try {
-    //触发表单校验
-    await formRef.value.validate()
-    // 调用更新密码接口
+    await formRef.value?.validate()
+  } catch {
+    return
+  }
+
+  submitting.value = true
+  try {
     await updatePassword(pwdForm.value)
-    ElMessage.success('密码修改成功')
-    // 清空密码表单
-    formRef.value.resetFields()
-    // 清空当前token值 退出登录状态
+    ElMessage.success('密码修改成功，请使用新密码重新登录')
+    formRef.value?.resetFields()
     userStore.setToken('')
-    // 跳转到登录页面
+    userStore.UserInfo(null)
     await router.push('/login')
-    // 刷新用户信息
-    window.location.reload()
   } catch (error) {
-    ElMessage.error('密码修改失败')
+    ElMessage.error(error?.message || '密码修改失败，请检查原密码是否正确')
+  } finally {
+    submitting.value = false
   }
 }
-
 </script>
+
 <template>
-<div class="container">
+  <div class="verify-card campus-card">
+    <Breadcrumbs v-if="route.meta?.breadcrumb" />
+
+    <div class="verify-inner">
+      <el-steps :active="1" align-center finish-status="success" class="flow-steps">
+        <el-step title="验证绑定邮箱" />
+        <el-step title="设置新密码" />
+      </el-steps>
+
+      <div class="flow-head">
+        <div class="flow-icon">
+          <el-icon><Lock /></el-icon>
+        </div>
+        <h2>修改登录密码</h2>
+        <p>修改完成后需要重新登录账号，请牢记您的新密码</p>
+      </div>
+
       <el-form
-        label-width="100px"
         ref="formRef"
         :model="pwdForm"
         :rules="rules"
-        >
-        <div class="breadcrumb-container">
-          <Breadcrumbs v-if="route.meta?.breadcrumb" />
-        </div>
-        <el-form-item label="旧密码:" prop="oldPwd">
-          <el-input v-model="pwdForm.oldPwd" type="password" placeholder="请输入旧密码"></  el-input>
+        label-position="top"
+      >
+        <el-form-item label="当前密码" prop="oldPwd">
+          <el-input
+            v-model="pwdForm.oldPwd"
+            type="password"
+            size="large"
+            show-password
+            placeholder="请输入当前登录密码"
+          />
         </el-form-item>
-        <el-form-item label="新密码:" prop="newPwd">
-          <el-input v-model="pwdForm.newPwd" type="password" placeholder="请输入新密码"></  el-input>
+
+        <el-form-item label="新密码" prop="newPwd">
+          <el-input
+            v-model="pwdForm.newPwd"
+            type="password"
+            size="large"
+            show-password
+            placeholder="请输入至少 6 位新密码"
+          />
         </el-form-item>
-        <el-form-item label="确认新密码:" prop="confirmPwd">
-          <el-input v-model="pwdForm.confirmPwd" type="password" placeholder="请确认新密码"></  el-input>
+
+        <el-form-item label="确认新密码" prop="confirmPwd">
+          <el-input
+            v-model="pwdForm.confirmPwd"
+            type="password"
+            size="large"
+            show-password
+            placeholder="请再次输入新密码"
+            @keyup.enter="onChangePassword"
+          />
         </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="onChangePassword">
-            确认修改
+
+        <el-form-item class="submit-item">
+          <el-button
+            type="primary"
+            size="large"
+            round
+            style="width: 100%"
+            :loading="submitting"
+            @click="onChangePassword"
+          >
+            确认修改密码
           </el-button>
         </el-form-item>
       </el-form>
-</div>
+    </div>
+  </div>
 </template>
+
 <style scoped lang="scss">
-.container {
+.verify-card {
   width: 100%;
-  background: #fff;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-      .el-form {
-        padding-top: 100px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        .breadcrumb-container {
-          width: 300px;
-          margin-bottom: 20px;
-          display: flex;
-          justify-content: flex-start;
-        }
-        .el-form-item {
-          width: 300px;
-          display: flex;
-          justify-content: center;
-        }
-      }
+  padding: 24px 28px 40px;
+}
+
+.verify-inner {
+  max-width: 420px;
+  margin: 18px auto 0;
+}
+
+.flow-steps {
+  margin-bottom: 28px;
+}
+
+.flow-head {
+  text-align: center;
+  margin-bottom: 24px;
+
+  .flow-icon {
+    width: 52px;
+    height: 52px;
+    margin: 0 auto 12px;
+    border-radius: 14px;
+    background: #eff6ff;
+    color: #2563eb;
+    font-size: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
+
+  h2 {
+    margin: 0 0 6px;
+    font-size: 20px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  p {
+    margin: 0;
+    font-size: 13px;
+    color: #64748b;
+  }
+}
+
+.submit-item {
+  margin-top: 24px;
+  margin-bottom: 0;
+}
 </style>

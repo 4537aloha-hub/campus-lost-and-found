@@ -1,218 +1,337 @@
 <script setup>
-// 导入面包屑组件
-import Breadcrumbs from '@/Views/components/Breadcrumbs.vue';
-import { ref, onMounted } from 'vue';
-// 导入默认头像
-import defaultAvatar from '@/assets/imgs/avatar.jpg';
-// 导入storeToRefs 方法
-import { storeToRefs } from 'pinia';
-// 导入更新用户接口
-import { updateUserInfo } from '@/api/user';
-// 导入上传头像接口
-import { uploadAvatar } from '@/api/user';
-// 导入上传头像弹窗组件
+import { ref, computed, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { storeToRefs } from 'pinia'
+import { ElMessage } from 'element-plus'
+import { Camera, Lock, Check } from '@element-plus/icons-vue'
+import Breadcrumbs from '@/Views/components/Breadcrumbs.vue'
 import UploadAvatar from '@/Views/frontend/user/components/edit_userinfo_components/UploadAvatar.vue'
+import { updateUserInfo, uploadAvatar } from '@/api/user'
+import { useUserStore } from '@/stores/modules/userstore'
 
-// 导入路由
-import { useRoute } from 'vue-router';
+const route = useRoute()
+const router = useRouter()
+const userStore = useUserStore()
+const { userInfo } = storeToRefs(userStore)
 
-// 导入用户仓库
-import {  useUserStore } from '@/stores/modules/userstore';
-const userStore = useUserStore();
-const { userInfo } = storeToRefs(userStore);
+const uploadDialogRef = ref(null)
+const formRef = ref(null)
+const saving = ref(false)
+const avatarPreview = ref('')
+const avatarFile = ref(null)
 
-// 获取路由实例
-const route = useRoute();
-
-// 控制子组件(上传头像)的弹窗显示
-const dialogVisible = ref();
-
-// 用户头像
-const avatarUrl = ref('');
-// 选择的头像文件
-const avatarFile = ref(null);
-
-// 打开弹窗点击事件
-const handleEditAvatar = () => {
-  dialogVisible.value.open()
-};
-
-// 处理头像选择
-const handleAvatarSelected = (file, previewUrl) => {
-  // 保存选择的文件和预览URL
-  avatarFile.value = file;
-  avatarUrl.value = previewUrl;
-
-  console.log('上传的头像文件:',avatarFile.value);
-  console.log('打印avatarUrl的值', avatarUrl.value);
-
-  // 更新表单的头像预览
-  userInfoForm.value.avatar = previewUrl;
-};
-
-// 提交更新用户的信息表单 提供给接口
 const userInfoForm = ref({
-  avatar: userInfo.value.avatar || '',
-  username: userInfo.value.username || '',
-  email: userInfo.value.email || '',
-  grade: userInfo.value.grade || '',
-  major: userInfo.value.major || '',
+  avatar: '',
+  username: '',
+  grade: '',
+  major: ''
 })
 
-// 提交按钮操作函数
+const rules = {
+  username: [
+    { required: true, message: '请输入用户名', trigger: 'blur' },
+    { min: 1, max: 20, message: '用户名长度不能超过 20 个字符', trigger: 'blur' }
+  ]
+}
+
+const displayAvatar = computed(() => {
+  if (avatarPreview.value) return avatarPreview.value
+  const raw = userInfo.value?.avatar
+  if (!raw || raw === '/default-avatar.png') return ''
+  return raw
+})
+
+const userInitial = computed(() => {
+  const name = userInfoForm.value.username || userInfo.value?.username || '同'
+  return name.slice(0, 1).toUpperCase()
+})
+
+const handleEditAvatar = () => {
+  uploadDialogRef.value?.open()
+}
+
+const handleAvatarSelected = (file, previewUrl) => {
+  avatarFile.value = file
+  avatarPreview.value = previewUrl
+  userInfoForm.value.avatar = previewUrl
+}
+
 const submitUserInfoForm = async () => {
-  // 前端判断用户是否存在
-  if(userInfo.value.student_id) {
-    console.log('该用户存在可以进行下一步操作');
-  }else {
-    // 提示用户信息不存在
-    ElMessage.error('用户信息不存在');
-    return;
+  if (!userInfo.value?.student_id) {
+    ElMessage.error('用户信息不存在，请重新登录')
+    return
   }
 
   try {
-    if(avatarFile.value) {
-      // axios 上传头像必须使用formdata
-      const formData = new FormData();
-      formData.append('file', avatarFile.value);
-      // 上传头像
-      const res = await uploadAvatar(formData);
+    await formRef.value?.validate()
+  } catch {
+    return
+  }
 
-      // 判断接口返回状态码是否为0 否则返回报错信息
-      if(res.status !== 0){
-        ElMessage.error(res.message);
-        return;
+  saving.value = true
+  try {
+    let finalAvatar = userInfoForm.value.avatar
+    if (avatarFile.value) {
+      const formData = new FormData()
+      formData.append('file', avatarFile.value)
+      const uploadRes = await uploadAvatar(formData)
+      if (uploadRes.status !== 0) {
+        ElMessage.error(uploadRes.message || '头像上传失败')
+        return
       }
-
-      // 获取上传成功的头像URL
-      const avatarUrl = res.url;
-      console.log('获取上传成功的头像URL', avatarUrl);
-
-      // 更新用户信息表单的avatar字段
-      userInfoForm.value.avatar = res.url;
+      finalAvatar = uploadRes.url
+      userInfoForm.value.avatar = uploadRes.url
     }
 
-    // 更新用户信息
-    const res = await updateUserInfo(userInfoForm.value);
+    const res = await updateUserInfo({
+      avatar: finalAvatar,
+      username: userInfoForm.value.username.trim(),
+      grade: userInfoForm.value.grade.trim(),
+      major: userInfoForm.value.major.trim()
+    })
 
-    // 判断接口返回状态码是否为0 不是返回报错信息
-    if(res.status !== 0){
-      ElMessage.error(res.message);
-      return;
+    if (res.status !== 0) {
+      ElMessage.error(res.message || '更新用户信息失败')
+      return
     }
 
-    if(res.status === 0) {
-      await userStore.FetUserInfo();
-      userInfoForm.value = {...userStore.userInfo}
-      // 提示用户信息更新成功
-      ElMessage.success('更新用户信息成功');
-    }
-
-  }catch (error) {
-    console.log(error);
-    // 显示具体失败原因（如超时、网络中断、身份失效），无 message 时退回通用提示
-    ElMessage.error(error?.message || '更新用户信息失败');
+    await userStore.FetUserInfo()
+    avatarFile.value = null
+    avatarPreview.value = ''
+    ElMessage.success('个人资料保存成功')
+    router.push({ name: 'userinfo' })
+  } catch (error) {
+    ElMessage.error(error?.message || '更新用户信息失败')
+  } finally {
+    saving.value = false
   }
 }
 
-onMounted(()=> {
-  // 初始化用户信息表单
-  userInfoForm.value = {
-    avatar: userInfo.value.avatar || '',
-    username: userInfo.value.username || '',
-    grade: userInfo.value.grade || '',
-    major: userInfo.value.major || '',
+onMounted(() => {
+  if (userInfo.value) {
+    userInfoForm.value = {
+      avatar: userInfo.value.avatar || '',
+      username: userInfo.value.username || '',
+      grade: userInfo.value.grade || '',
+      major: userInfo.value.major || ''
+    }
   }
-  console.log('用户信息表单:', userInfoForm.value);
 })
-
 </script>
+
 <template>
-  <div class="container">
-    <!-- 面包屑组件 -->
-    <div class="breadcrumb-container">
+  <div class="edit-profile-card campus-card">
+    <div class="card-header">
       <Breadcrumbs v-if="route.meta?.breadcrumb" />
+      <h2 class="page-title">编辑个人资料</h2>
     </div>
-    <!-- 头像区域 -->
-    <div @click="handleEditAvatar" class="avatar">
-      <el-avatar
-        :src="
-          avatarUrl ||
-          (userStore.userInfo?.avatar === '/default-avatar.png'
-            ? defaultAvatar
-            : userStore.userInfo?.avatar)
-        "
-        :size="100"
-      />
+
+    <div class="edit-body">
+      <!-- 头像与表单对齐展示 -->
+      <div class="avatar-row">
+        <span class="row-label">个人头像</span>
+        <div class="avatar-control">
+          <div class="avatar-trigger" @click="handleEditAvatar">
+            <el-avatar :size="76" :src="displayAvatar" class="edit-avatar">
+              {{ userInitial }}
+            </el-avatar>
+            <div class="avatar-overlay">
+              <el-icon><Camera /></el-icon>
+            </div>
+          </div>
+          <div class="avatar-meta">
+            <el-button size="small" plain round :icon="Camera" @click="handleEditAvatar">
+              更换头像
+            </el-button>
+            <span class="avatar-hint">支持 JPG / PNG 格式，点击头像可上传预览</span>
+          </div>
+        </div>
+      </div>
+
+      <el-form
+        ref="formRef"
+        :model="userInfoForm"
+        :rules="rules"
+        label-width="96px"
+        class="edit-form"
+      >
+        <el-form-item label="学号">
+          <el-input
+            :model-value="userInfo?.student_id || ''"
+            disabled
+            :suffix-icon="Lock"
+          />
+          <span class="field-hint">学号为校园实名唯一标识，暂不支持自行修改</span>
+        </el-form-item>
+
+        <el-form-item label="用户名" prop="username">
+          <el-input
+            v-model="userInfoForm.username"
+            placeholder="请输入展示昵称或姓名"
+            maxlength="20"
+            show-word-limit
+            clearable
+          />
+        </el-form-item>
+
+        <el-form-item label="年级" prop="grade">
+          <el-input
+            v-model="userInfoForm.grade"
+            placeholder="例如：2023级 / 大三"
+            clearable
+          />
+        </el-form-item>
+
+        <el-form-item label="专业" prop="major">
+          <el-input
+            v-model="userInfoForm.major"
+            placeholder="例如：计算机科学与技术"
+            clearable
+          />
+        </el-form-item>
+
+        <el-form-item class="submit-row">
+          <el-button
+            type="primary"
+            round
+            :icon="Check"
+            :loading="saving"
+            @click="submitUserInfoForm"
+          >
+            保存修改
+          </el-button>
+          <el-button round @click="router.push({ name: 'userinfo' })">返回</el-button>
+        </el-form-item>
+      </el-form>
     </div>
-    <!-- 学号 -->
-     <div class="student-id"><span>学号:{{ userInfo.student_id }}</span></div>
-    <!-- el-form表单 修改用户信息区 -->
-     <el-form
-     label-width="100px"
-     class="form"
-     >
-      <!-- 用户名 -->
-       <el-form-item label="用户名:" prop="username">
-        <el-input v-model="userInfoForm.username" placeholder="请输入用户名" style="width: 300px;"></el-input>
-      </el-form-item>
-      <!-- 年级 -->
-       <el-form-item label="年级:" prop="grade">
-        <el-input v-model="userInfoForm.grade" placeholder="请输入年级" style="width: 300px;"></el-input>
-      </el-form-item>
-      <!-- 专业 -->
-       <el-form-item label="专业:" prop="major">
-        <el-input v-model="userInfoForm.major" placeholder="请输入专业" style="width: 300px;"></el-input>
-      </el-form-item>
-     </el-form>
-      <!-- 修改按钮 -->
-      <el-button type="primary" @click="submitUserInfoForm">修改信息</el-button>
+
+    <UploadAvatar ref="uploadDialogRef" @avatar-selected="handleAvatarSelected" />
   </div>
-  <!-- 上传头像弹窗 -->
-  <UploadAvatar ref="dialogVisible" @avatar-selected="handleAvatarSelected"/>
 </template>
+
 <style scoped lang="scss">
-.container{
+.edit-profile-card {
   width: 100%;
-  background: #fff;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 20px 0;
-  justify-content: flex-start;
+  padding: 24px 28px 32px;
 }
 
-.breadcrumb-container {
-  width: 420px;
-  margin-bottom: 20px;
-  display: flex;
-  justify-content: flex-start;
-}
+.card-header {
+  padding-bottom: 20px;
+  border-bottom: 1px solid #f1f5f9;
+  margin-bottom: 24px;
 
-.avatar {
-  margin-bottom: 20px;
-  img {
-    width: 100px;
-    height: 100px;
-    border-radius: 50%;
+  .page-title {
+    margin: 4px 0 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: #0f172a;
   }
 }
 
-.student-id {
-  margin-bottom: 20px;
-  font-size: 14px;
+.edit-body {
+  max-width: 520px;
 }
 
-.form {
-  width: 100%;
-  max-width: 500px;
+.avatar-row {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  .el-form-item {
-    width: 100%;
+  align-items: center;
+  margin-bottom: 24px;
+
+  .row-label {
+    width: 96px;
+    padding-right: 12px;
+    text-align: right;
+    font-size: 14px;
+    color: #475569;
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+
+  .avatar-control {
     display: flex;
-    justify-content: flex-start;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .avatar-trigger {
+    position: relative;
+    cursor: pointer;
+    border-radius: 50%;
+    overflow: hidden;
+
+    .edit-avatar {
+      background: linear-gradient(135deg, #2563eb 0%, #60a5fa 100%);
+      color: #ffffff;
+      font-size: 26px;
+      font-weight: 700;
+      display: block;
+    }
+
+    .avatar-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    &:hover .avatar-overlay {
+      opacity: 1;
+    }
+  }
+
+  .avatar-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+
+    .avatar-hint {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+  }
+}
+
+.edit-form {
+  :deep(.el-form-item__label) {
+    color: #475569;
+    font-weight: 500;
+  }
+
+  .field-hint {
+    display: block;
+    margin-top: 4px;
+    font-size: 12px;
+    color: #94a3b8;
+    line-height: 1.4;
+  }
+
+  .submit-row {
+    margin-top: 28px;
+    margin-bottom: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .edit-profile-card {
+    padding: 18px 16px 24px;
+  }
+
+  .avatar-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+
+    .row-label {
+      width: auto;
+      text-align: left;
+    }
   }
 }
 </style>

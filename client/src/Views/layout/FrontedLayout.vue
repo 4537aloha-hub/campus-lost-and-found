@@ -1,27 +1,48 @@
 <script setup>
+import { ref, provide } from 'vue'
 import LayoutHeader from './components/LayoutHeader.vue'
-import LayoutNav from './components/LayoutNav.vue'
+import PublishItems from '@/Views/frontend/user/components/PublishItems.vue'
+
+const publishDialogRef = ref(null)
+const publishRefreshTick = ref(0)
+
+const openPublishDialog = (options = {}) => {
+  publishDialogRef.value?.open(options)
+}
+
+const handlePublishSuccess = () => {
+  publishRefreshTick.value += 1
+}
+
+provide('openPublishDialog', openPublishDialog)
+provide('publishRefreshTick', publishRefreshTick)
 </script>
 
 <template>
+  <div class="frontend-layout">
+    <!-- 单一吸顶全局导航栏 -->
+    <LayoutHeader @open-publish="openPublishDialog()" />
 
-  <!-- 顶部用户栏 -->
-  <LayoutNav />
+    <!-- 主内容区域 -->
+    <main class="layout-main">
+      <router-view />
+    </main>
 
-  <!-- 主导航 -->
-  <LayoutHeader />
-
-  <!-- 页面内容 -->
-  <main class="layout-main">
-    <router-view />
-  </main>
-
+    <!-- 全局发布信息弹窗 -->
+    <PublishItems ref="publishDialogRef" @success="handlePublishSuccess" />
+  </div>
 </template>
 
 <style scoped lang="scss">
-
-.layout-main {
-  width: 100%;
+.frontend-layout {
+  min-height: 100vh;
+  background-color: #f5f7fa;
+  display: flex;
+  flex-direction: column;
 }
 
+.layout-main {
+  flex: 1;
+  width: 100%;
+}
 </style>

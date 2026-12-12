@@ -1,9 +1,6 @@
 <script setup>
-// 导入所需要的组合式API
-import { defineProps, onMounted, watch, ref, nextTick } from 'vue'
-import defaultAvatar from '@/assets/imgs/avatar.jpg'
+import { watch, ref, nextTick, onMounted } from 'vue'
 
-// 接收来自父组件ChatWindow.vue传递过来的message列表值
 const props = defineProps({
   messages: {
     type: Array,
@@ -11,190 +8,166 @@ const props = defineProps({
   }
 })
 
-// 消息列表DOM元素引用
-const chatBodyRef = ref(null);
+const chatBodyRef = ref(null)
 
-// 消息列表滚动到最底部
-const scrollToBottom = async() => {
-  // 等待DOM更新完成
-  await nextTick();
-  // 获取到当前消息列表的DOM元素
-  const el = chatBodyRef.value;
-  // 如果元素存在，将滚动条滚动到最底部 避免空值错误
-  if(el) {
-    // 滚动条滚动到最底部 将当前DOM元素的值设置为滚动高度
-    el.scrollTop = el.scrollHeight;
+const scrollToBottom = async () => {
+  await nextTick()
+  const el = chatBodyRef.value
+  if (el) {
+    el.scrollTop = el.scrollHeight
   }
 }
 
-watch(
-  // 第一个监听 监听messages数组长度变化
-  () => props.messages.length,
+const getAvatarSrc = (avatar) => {
+  if (!avatar || avatar === '/default-avatar.png') return ''
+  return avatar
+}
 
-  // 第二个监听 当messages数组长度变化时，调用scrollToBottom函数 确保滚动到最底部
+const getInitial = (name) => {
+  return (name || '友').slice(0, 1).toUpperCase()
+}
+
+watch(
+  () => props.messages.length,
   () => {
-    scrollToBottom();
+    scrollToBottom()
   }
 )
 
 onMounted(() => {
-  console.log('message的值:', props.messages);
+  scrollToBottom()
 })
 </script>
+
 <template>
-  <!-- 如果有消息 显示消息列表 -->
-  <template v-if="messages.length > 0">
-      <div class="chat-window">
-
-      <div class="chat-body" ref="chatBodyRef">
-
-        <div
-          v-for="msg in messages"
-          :key="msg.id"
-          class="message"
-          :class="msg.isMine ? 'mine' : 'other'"
-        >
-
-          <!-- 对方 -->
-          <template v-if="!msg.isMine">
-            <img class="avatar" :src="msg.avatar === '/default-avatar.png' ? defaultAvatar : msg.avatar" />
-
-            <div class="msg-content">
-              <div class="username">{{ msg.username }}  </div>
-
-              <div class="bubble">
-                {{ msg.content }}
-              </div>
-            </div>
-          </template>
-
-          <!-- 自己 -->
-          <template v-else>
-
-            <div class="msg-content mine-content">
-              <div class="username">{{ msg.username }}  </div>
-
-              <div class="bubble">
-                {{ msg.content }}
-              </div>
-            </div>
-
-            <img class="avatar" :src="msg.avatar === '/default-avatar.png' ? defaultAvatar : msg.avatar" />
-          </template>
-
+  <div v-if="messages.length > 0" ref="chatBodyRef" class="message-list">
+    <div
+      v-for="(msg, index) in messages"
+      :key="msg.message_id || msg.id || index"
+      class="message-row"
+      :class="msg.isMine ? 'is-mine' : 'is-other'"
+    >
+      <template v-if="!msg.isMine">
+        <el-avatar :size="36" :src="getAvatarSrc(msg.avatar)" class="msg-avatar other-avatar">
+          {{ getInitial(msg.username) }}
+        </el-avatar>
+        <div class="msg-body">
+          <div class="msg-sender">{{ msg.username || '对方' }}</div>
+          <div class="bubble">{{ msg.content }}</div>
         </div>
+      </template>
 
-      </div>
-
+      <template v-else>
+        <div class="msg-body mine-body">
+          <div class="msg-sender">{{ msg.username || '我' }}</div>
+          <div class="bubble">{{ msg.content }}</div>
+        </div>
+        <el-avatar :size="36" :src="getAvatarSrc(msg.avatar)" class="msg-avatar mine-avatar">
+          {{ getInitial(msg.username) }}
+        </el-avatar>
+      </template>
     </div>
-  </template>
+  </div>
 
-  <!-- 如果没有消息 显示暂无消息提示 -->
-  <template v-else>
-    <div class="empty">暂无消息</div>
-  </template>
+  <div v-else class="empty-messages">
+    <span class="empty-pill">暂无聊天记录，发送第一条消息核对物品细节吧</span>
+  </div>
 </template>
+
 <style scoped lang="scss">
-.chat-window {
+.message-list {
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.chat-body {
-  flex: 1;
-  padding: 20px;
   overflow-y: auto;
-  background: #fff;
-
+  padding: 20px;
   display: flex;
   flex-direction: column;
+  gap: 16px;
   scroll-behavior: smooth;
 }
 
-/* 滚动条 */
-.chat-body::-webkit-scrollbar {
-  width: 6px;
-}
-
-.chat-body::-webkit-scrollbar-thumb {
-  background: #ccc;
-  border-radius: 3px;
-}
-
-/* 消息行 */
-.message {
+.message-row {
   display: flex;
-  margin-bottom: 18px;
+  align-items: flex-start;
+  gap: 10px;
+
+  &.is-other {
+    justify-content: flex-start;
+  }
+
+  &.is-mine {
+    justify-content: flex-end;
+  }
 }
 
-/* 对方 */
-.message.other {
-  justify-content: flex-start;
+.msg-avatar {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+
+  &.other-avatar {
+    background: linear-gradient(135deg, #64748b 0%, #94a3b8 100%);
+  }
+
+  &.mine-avatar {
+    background: linear-gradient(135deg, #2563eb 0%, #60a5fa 100%);
+  }
 }
 
-/* 自己 */
-.message.mine {
-  justify-content: flex-end;
-}
-
-/* 头像 */
-.avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-}
-
-/* 内容区 */
-.msg-content {
+.msg-body {
   display: flex;
   flex-direction: column;
-  margin: 0 10px;
+  max-width: 68%;
+
+  &.mine-body {
+    align-items: flex-end;
+  }
 }
 
-/* 自己消息内容 */
-.mine-content {
-  align-items: flex-end;
-}
-
-/* 用户名 */
-.username {
+.msg-sender {
   font-size: 12px;
-  color: #999;
+  color: #94a3b8;
   margin-bottom: 4px;
+  padding: 0 2px;
 }
 
-/* 气泡 */
 .bubble {
-  position: relative;
-  max-width: 260px;
   padding: 10px 14px;
-  border-radius: 8px;
   font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
   word-break: break-word;
 }
 
-/* 对方气泡 */
-.other .bubble {
-  background: white;
-  border: 1px solid #e4e4e4;
+.is-other .bubble {
+  background: #ffffff;
+  color: #1e293b;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px 14px 14px 14px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
 }
 
-/* 自己气泡 */
-.mine .bubble {
-  background: #12B7F5;
-  color: white;
+.is-mine .bubble {
+  background: #2563eb;
+  color: #ffffff;
+  border-radius: 14px 4px 14px 14px;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.22);
 }
 
-.empty {
-  margin: auto;
-  color: #aaa;
-  font-size: 14px;
-}
+.empty-messages {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
 
-@media (max-width: 480px) {
-  .chat-body { padding: 12px; }
-  .bubble { max-width: 170px; }
+  .empty-pill {
+    font-size: 13px;
+    color: #94a3b8;
+    background: #ffffff;
+    border: 1px solid #ebeef5;
+    padding: 8px 18px;
+    border-radius: 999px;
+  }
 }
 </style>

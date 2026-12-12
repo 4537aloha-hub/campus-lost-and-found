@@ -1,141 +1,123 @@
 <script setup>
-// 导入发送消息的接口
+import { ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
+import { Promotion } from '@element-plus/icons-vue'
 import { sendMessage } from '@/api/chat'
-import { ref, defineProps, defineEmits, computed } from 'vue'
-import { useUserStore } from '@/stores/modules/userstore'
-import { getSocket } from '@/utils/socket'
 
-const userStore = useUserStore()
-
-// 获取父组件传递的session_id
 const props = defineProps({
   sessionId: {
     type: Number,
     default: null
-  },
+  }
 })
 
-// 定义emit事件(子组件通知父组件：我这边已经发送了消息你那边该更新消息列表了)
 const emit = defineEmits(['send-success'])
 
-// 定义formRef对象 用来提供发送消息的表单对象
-const messageRef = ref({
-  content: ''
-})
+const content = ref('')
+const sending = ref(false)
 
-// 定义编辑器引用对象
-const editorRef = ref(null);
-// 定义发送消息的函数
-const handleInput = () => {
-  // 从编辑器获取消息内容
-  messageRef.value.content = editorRef.value.innerText;
+const isDisabled = computed(() => !props.sessionId || !content.value.trim() || sending.value)
+
+const handleKeydown = (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault()
+    handleSendMessage()
+  }
 }
 
-//  定义发送消息的功能函数
-//  点击发送时候，使用emit通知父组件MessageList组件，刷新消息列表
 const handleSendMessage = async () => {
+  const trimmed = content.value.trim()
+  if (!props.sessionId || !trimmed || sending.value) return
 
-  const trimmedContent = messageRef.value.content.trim();
-
-
-  if(!props.sessionId) {
-    console.error('会话ID不能为空');
-    return;
+  sending.value = true
+  try {
+    await sendMessage({
+      session_id: props.sessionId,
+      content: trimmed
+    })
+    emit('send-success', trimmed)
+    content.value = ''
+  } catch (err) {
+    ElMessage.error(err?.message || '发送消息失败')
+  } finally {
+    sending.value = false
   }
-
-  // 检查消息内容是否为空（包括trimmedContent）
-  if(!messageRef.value.content || !trimmedContent) {
-    console.error('消息内容不能为空');
-    return;
-  }
-
-  const res = await sendMessage({
-    session_id: props.sessionId,
-    content: messageRef.value.content,
-
-  })
-
-
-  // 通知父组件，消息发送成功，传消息内容给父组件，父组件需要刷新消息列表
-  emit('send-success', messageRef.value.content)
-
-  console.log('发送消息成功，当前会话内容是:', res);
-
-  // 清空输入框
-  messageRef.value.content = '';
-  // 清空编辑器内容
-  editorRef.value.innerText = '';
-
-  // 聚焦到编辑器，方便用户继续输入
-  editorRef.value.focus()
 }
-
-// 定义发送按钮是否禁用的计算属性 trim()是关键, 不然空格也会被认为是内容
-const isDisabled = computed(() => {
-  return !messageRef.value.content.trim()
-})
-
 </script>
+
 <template>
-  <div class="chat-input">
-    <!-- 聊天输入框 -->
-    <div class="editor"
-    contenteditable="true"
-    ref="editorRef"
-    @input="handleInput"
-    @keyup.enter.exact.prevent="handleSendMessage"
-    >
+  <div class="chat-input-box">
+    <el-input
+      v-model="content"
+      type="textarea"
+      :rows="3"
+      resize="none"
+      placeholder="输入消息核对物品特征...（Enter 发送，Shift + Enter 换行）"
+      class="msg-textarea"
+      @keydown="handleKeydown"
+    />
+
+    <div class="input-toolbar">
+      <span class="shortcut-tip">按 Enter 快速发送，Shift + Enter 换行</span>
+      <el-button
+        type="primary"
+        round
+        size="default"
+        :icon="Promotion"
+        :loading="sending"
+        :disabled="isDisabled"
+        @click="handleSendMessage"
+      >
+        发送
+      </el-button>
     </div>
-    <!-- 发送按钮 -->
-    <button class="send-btn"
-    @click="handleSendMessage"
-    :disabled="isDisabled"
-    >发送</button>
   </div>
 </template>
+
 <style scoped lang="scss">
-.chat-input {
-  position: relative;
-  .editor {
-  min-height: 150px;
-  max-height: 300px;
-  padding: 8px;
-  border-top: 1px solid #ddd;
-  border-radius: 6px;
-  overflow-y: auto;
-  outline: none;
+.chat-input-box {
+  background: #ffffff;
+  border-top: 1px solid #ebeef5;
+  padding: 12px 16px 14px;
+  flex-shrink: 0;
 }
 
-// 输入框为空时显示 placeholder
-.editor:empty::before {
-  content: '请输入消息...';
-  color: #999;
-}
+.msg-textarea {
+  :deep(.el-textarea__inner) {
+    border: none;
+    box-shadow: none;
+    padding: 4px 2px;
+    font-size: 14px;
+    line-height: 1.55;
+    color: #1e293b;
+    background: transparent;
 
-button {
-  position: absolute;
-  right: 20px;
-  bottom: 10px;
-  width: 80px;
-  height: 36px;
-  background: #12B7F5;
-  border: none;
-  border-radius: 15px;
-  cursor: pointer;
-}
-}
-
-@media (max-width: 480px) {
-  .chat-input {
-    .editor {
-      min-height: 100px;
-      padding-bottom: 52px;
+    &:focus {
+      box-shadow: none;
     }
-    button {
-      right: 12px;
-      bottom: 8px;
-      width: 64px;
-    }
+  }
+}
+
+.input-toolbar {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  .shortcut-tip {
+    font-size: 12px;
+    color: #94a3b8;
+  }
+}
+
+@media (max-width: 600px) {
+  .input-toolbar .shortcut-tip {
+    display: none;
+  }
+
+  .input-toolbar {
+    justify-content: flex-end;
   }
 }
 </style>

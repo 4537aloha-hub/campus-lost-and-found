@@ -1,58 +1,78 @@
 <script setup>
 defineProps({
-  title:{
-    required:true,
-    type:String
+  title: {
+    required: true,
+    type: String
+  },
+  subtitle: {
+    type: String,
+    default: ''
   }
 })
 </script>
+
 <template>
-  <el-card class="page-container" shadow="never">
-    <template #header>
-      <div class="header">
-        <span>{{ title }}</span>
-        <div class="button">
-          <!-- 存放按钮插槽 /发布物品招领/ 发布物品遗失 -->
-          <slot name="button"></slot>
-        </div>
+  <section class="page-container campus-card">
+    <div class="page-header">
+      <div class="title-wrap">
+        <h2 class="page-title">{{ title }}</h2>
+        <p v-if="subtitle" class="page-subtitle">{{ subtitle }}</p>
       </div>
-    </template>
-    <!-- 存放内容区域 -->
-    <div class="table-content">
-      <slot name="table"></slot>
+      <div class="header-actions">
+        <slot name="button" />
+      </div>
     </div>
-  </el-card>
+
+    <div class="table-content">
+      <slot name="table" />
+    </div>
+  </section>
 </template>
+
 <style scoped lang="scss">
 .page-container {
-    width: 100%;
-    min-height: 100%;
-    box-sizing: border-box;
-    .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .table-content {
-      width: 100%;
-      overflow-x: auto;
-    }
+  width: 100%;
+  padding: 22px 24px 26px;
 }
 
-@media (max-width: 480px) {
-  .page-container {
-    :deep(.el-card__header),
-    :deep(.el-card__body) {
-      padding: 12px;
-    }
-    .header {
-      gap: 12px;
-      font-size: 14px;
-    }
-    .table-content {
-      -webkit-overflow-scrolling: touch;
-    }
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid #f1f5f9;
+  flex-wrap: wrap;
+
+  .page-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .page-subtitle {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: #64748b;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
 }
 
+.table-content {
+  width: 100%;
+  overflow-x: auto;
+}
+
+@media (max-width: 600px) {
+  .page-container {
+    padding: 16px 14px 20px;
+  }
+}
 </style>

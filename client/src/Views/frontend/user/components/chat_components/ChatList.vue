@@ -1,304 +1,418 @@
 <script setup>
-import { onMounted, ref, defineEmits } from 'vue'
-// 导入获取聊天列表的接口
-import { getSessionList, deleteSession } from '@/api/chat'
-// 导入用户仓库
-import { useUserStore } from '@/stores/modules/userstore';
-// 导入路由
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import defaultAvatar from '@/assets/imgs/avatar.jpg'
-// 使用路由
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Delete, Goods } from '@element-plus/icons-vue'
+import { getSessionList, deleteSession } from '@/api/chat'
+import { useUserStore } from '@/stores/modules/userstore'
+import { shortDateFormat } from '@/utils/deteFormat'
+
 const router = useRouter()
 const route = useRoute()
-// 使用用户仓库
-const userStore = useUserStore();
+const userStore = useUserStore()
 
-// 会话列表的值
-let sessionList = ref([])
-// 当前选中的会话
-let selectedSessionId = ref('')
-
-// 定义选择会话的点击事件 子传父
 const emit = defineEmits(['select-session', 'delete-session'])
 
-// 定义删除会话的点击事件 子传父
+const sessionList = ref([])
+const selectedSessionId = ref(null)
+const loading = ref(false)
 
-// 当前用户id
-const currentUserId = userStore.userInfo.id
+const currentUserId = computed(() => userStore.userInfo?.id)
 
-
-
-console.log('当前用户id', currentUserId);
-
-// 点击事件 子传父 下方会话列表绑定该点击事件 一旦被点击就会触发该点击事件 然后传给父组件 ChatPage.vue
-const handleClick = (item) => {
-  // 设置当前选中的会话id
-  selectedSessionId.value = item.session_id
-
-  // 点击聊天列表的时候 同步更新URL
-  router.replace({
-    query:{
-      session_id: item.session_id
-    }
-  })
-
-  // 触发选择会话事件 并将选中的会话对象传递给父组件
-  emit('select-session', item)
-}
-
-// 删除会话事件 子传父
-const handleDelete = async (item) => {
-  if (!item || !item.session_id) return
-
-  try {
-    await deleteSession(item.session_id)
-
-    // 本地移除
-    sessionList.value = sessionList.value.filter(session => session.session_id !== item.session_id)
-
-    // 检查是否删除的是当前选中的会话
-    let newSelected = null
-    if (selectedSessionId.value === item.session_id) {
-      const index = sessionList.value.findIndex(s => s.session_id === item.session_id)
-
-      // 如果删除的是第一个会话 则将选中的会话设置为第二个会话
-      // 如果删除的是最后一个会话 则将选中的会话设置为倒数第二个会话
-      if (index > 0) {
-        newSelected = sessionList.value[index - 1]
-      } else if (index < sessionList.value.length - 1) {
-        newSelected = sessionList.value[index + 1]
-      }
-      selectedSessionId.value = newSelected ? newSelected.session_id : ''
-
-      // 更新URL
-      if (newSelected) {
-        router.replace({
-          query: {
-            session_id: newSelected.session_id
-          }
-        })
-      } else {
-        router.replace({
-          query: {}
-        })
-      }
-    }
-
-    // 通知父组件更新当前会话
-    emit('select-session', newSelected)
-
-  } catch (err) {
-    console.error('删除会话失败', err);
-  }
-}
-
-
-
-// 获取会话列表
-const fetcheSessionList = async () => {
-  const res = await getSessionList();
-  console.log('会话列表获取成功', res);
-  sessionList.value = res.data
-
-  // 获取从detail页面传递过来的session_id
-  const sessionId = route.query.session_id
-
-  // 如果sessionId存在
-  if(sessionId) {
-    // 则将sessionId设置给selectedSessionId
-    selectedSessionId.value = Number(sessionId)
-
-    // 1.查找sessionList中被选中(selectedSessionId)的会话并返回给session
-    // 2. 而selectedSessionId的值由sessionId决定
-    // 3. sessionId由detail页面传递过来的query参数(session_id)决定
-    const session = sessionList.value.find(item => item.session_id === Number(sessionId))
-
-    // 如果session存在 则触发select-session事件 通知父组件进行会话点击事件 并将session值传递给父组件
-    if(session) {
-      // 触发选择会话事件 并将选中的会话对象传递给父组件
-      emit('select-session', session)
-      // 触发删除会话事件 并将选中的会话对象传递给父组件
-      emit('delete-session', session)
-    }
-
-  }
-}
-
-// 判断用户头像功能函数
-const getAvatar = (item) => {
-  let avatar
-
-  if (item.user1_id === currentUserId) {
-    avatar = item.user2_avatar
-  } else {
-    avatar = item.user1_avatar
-  }
-
-  return avatar && avatar !== '/default-avatar.png'
-    ? avatar
-    : defaultAvatar
-}
-
-// 记录右键位置
 const contextMenu = ref({
   visible: false,
   x: 0,
   y: 0,
-  session: null,
+  session: null
 })
 
-// 当前选中的会话对象
+const getPeerName = (item) => {
+  return item.user1_id === currentUserId.value ? item.user2_name : item.user1_name
+}
+
+const getPeerInitial = (item) => {
+  const name = getPeerName(item) || '友'
+  return name.slice(0, 1).toUpperCase()
+}
+
+const getPeerAvatar = (item) => {
+  const avatar = item.user1_id === currentUserId.value ? item.user2_avatar : item.user1_avatar
+  if (!avatar || avatar === '/default-avatar.png') return ''
+  return avatar
+}
+
+const handleSelect = (item) => {
+  selectedSessionId.value = item.session_id
+  router.replace({
+    query: {
+      session_id: item.session_id
+    }
+  })
+  emit('select-session', item)
+}
+
+const handleDelete = async (item) => {
+  if (!item || !item.session_id) return
+  contextMenu.value.visible = false
+
+  try {
+    await ElMessageBox.confirm('确定从消息列表中移除该会话吗？', '移除会话', {
+      confirmButtonText: '确认移除',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+
+    const removedIndex = sessionList.value.findIndex((s) => s.session_id === item.session_id)
+    await deleteSession(item.session_id)
+    sessionList.value = sessionList.value.filter((s) => s.session_id !== item.session_id)
+    emit('delete-session', item.session_id)
+
+    if (selectedSessionId.value === item.session_id) {
+      const nextSession =
+        sessionList.value[removedIndex] || sessionList.value[removedIndex - 1] || null
+      selectedSessionId.value = nextSession ? nextSession.session_id : null
+      router.replace({
+        query: nextSession ? { session_id: nextSession.session_id } : {}
+      })
+      emit('select-session', nextSession)
+    }
+
+    ElMessage.success('会话已移除')
+  } catch (err) {
+    if (err !== 'cancel') {
+      ElMessage.error(err?.message || '移除会话失败')
+    }
+  }
+}
+
 const handleRightClick = (e, item) => {
   contextMenu.value = {
     visible: true,
     x: e.clientX,
     y: e.clientY,
-    session: item,
+    session: item
   }
 }
 
-// 点击空白区域 关闭右键菜单
-window.addEventListener('click', () => {
+const closeContextMenu = () => {
   contextMenu.value.visible = false
+}
+
+const fetchSessions = async () => {
+  loading.value = true
+  try {
+    const res = await getSessionList()
+    sessionList.value = Array.isArray(res?.data) ? res.data : []
+
+    const querySessionId = route.query.session_id ? Number(route.query.session_id) : null
+    if (querySessionId) {
+      const matched = sessionList.value.find((item) => item.session_id === querySessionId)
+      if (matched) {
+        selectedSessionId.value = matched.session_id
+        emit('select-session', matched)
+        return
+      }
+    }
+
+    if (sessionList.value.length > 0 && !selectedSessionId.value) {
+      const first = sessionList.value[0]
+      selectedSessionId.value = first.session_id
+      emit('select-session', first)
+    }
+  } catch (err) {
+    console.error('获取会话列表失败:', err)
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('click', closeContextMenu)
+  fetchSessions()
 })
 
-onMounted(async() => {
-  // 获取会话列表
-  await fetcheSessionList();
+onUnmounted(() => {
+  window.removeEventListener('click', closeContextMenu)
 })
 </script>
+
 <template>
-        <!-- 聊天列表 -->
-      <div class="chat-list" v-if="sessionList && sessionList.length > 0">
-        <!-- 会话列表 -->
-        <div v-for="item in sessionList" :key="item.session_id"
-        @click="handleClick(item)"
+  <aside class="chat-list-panel" v-loading="loading">
+    <div class="list-header">
+      <span class="list-title">会话列表</span>
+      <span class="list-count">{{ sessionList.length }}</span>
+    </div>
+
+    <div v-if="sessionList.length > 0" class="list-scroll">
+      <div
+        v-for="item in sessionList"
+        :key="item.session_id"
+        class="chat-item"
+        :class="{ active: selectedSessionId === item.session_id }"
+        @click="handleSelect(item)"
         @contextmenu.prevent="handleRightClick($event, item)"
-        >
-          <div class="chat-item" :class="{ active: selectedSessionId === item.session_id}">
-            <div class="avatar">
-              <img :src="getAvatar(item)" alt="">
-            </div>
-            <div class="info">
-              <div class="user_name">{{ item.user1_id === currentUserId ? item.user2_name : item.user1_name }}</div>
-              <div class="item_name">{{ item.item_title }}</div>
-              <div class="last-message">{{ item.last_message }}</div>
-            </div>
+      >
+        <el-avatar :size="42" :src="getPeerAvatar(item)" class="peer-avatar">
+          {{ getPeerInitial(item) }}
+        </el-avatar>
+
+        <div class="item-info">
+          <div class="info-top">
+            <span class="peer-name">{{ getPeerName(item) || '校园用户' }}</span>
+            <span class="last-time">{{ shortDateFormat(item.last_time) }}</span>
+          </div>
+
+          <div v-if="item.item_title" class="item-tag-row">
+            <el-icon><Goods /></el-icon>
+            <span class="item-tag-text">{{ item.item_title }}</span>
+          </div>
+
+          <div class="last-msg">
+            {{ item.last_message || '暂无聊天消息，快打个招呼吧' }}
           </div>
         </div>
+
+        <button
+          type="button"
+          class="delete-btn"
+          title="移除会话"
+          @click.stop="handleDelete(item)"
+        >
+          <el-icon><Delete /></el-icon>
+        </button>
       </div>
+    </div>
 
-      <div class="chat-list" v-else>
-        <div class="empty-chat-list">
-          暂无聊天记录
-        </div>
-      </div>
+    <div v-else class="empty-list">
+      <el-empty description="暂无会话记录" :image-size="76" />
+    </div>
 
-      <!-- 右键菜单 -->
-       <div
-       v-if="contextMenu.visible"
-       class="menu"
-       :style="{ left: contextMenu.x + 'px', top: contextMenu.y + 'px' }"
-       >
-        <div @click="handleDelete(contextMenu.session)">
-          从消息列表中移除
-        </div>
-       </div>
-
+    <!-- 右键菜单 -->
+    <div
+      v-if="contextMenu.visible"
+      class="context-menu"
+      :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
+    >
+      <button type="button" class="context-item danger" @click="handleDelete(contextMenu.session)">
+        <el-icon><Delete /></el-icon>
+        <span>从消息列表中移除</span>
+      </button>
+    </div>
+  </aside>
 </template>
-<style scoped lang="scss">
-.chat-list {
-  width: 260px;
-  background-color: #fff;
-  border-right: 1px solid #e4e7ed;
-  overflow-y: auto;
-  height: 100%;
 
-  .empty-chat-list {
-    padding: 40px 20px;
-    text-align: center;
-    color: #909399;
-    font-size: 14px;
+<style scoped lang="scss">
+.chat-list-panel {
+  width: 286px;
+  flex-shrink: 0;
+  border-right: 1px solid #ebeef5;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.list-header {
+  height: 56px;
+  padding: 0 18px;
+  border-bottom: 1px solid #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+
+  .list-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #0f172a;
   }
 
-  .chat-item {
-    display: flex;
-    padding: 15px 20px;
-    cursor: pointer;
-    border-bottom: 1px solid #f0f2f5;
-    transition: all 0.3s ease;
+  .list-count {
+    font-size: 12px;
+    font-weight: 600;
+    color: #2563eb;
+    background: #eff6ff;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+}
+
+.list-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.chat-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  margin-bottom: 4px;
+  transition: background 0.2s ease;
+
+  &:hover {
+    background: #f8fafc;
+
+    .delete-btn {
+      opacity: 1;
+    }
+  }
+
+  &.active {
+    background: #eff6ff;
+
+    .peer-name {
+      color: #1d4ed8;
+    }
+  }
+
+  .peer-avatar {
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #2563eb 0%, #60a5fa 100%);
+    color: #ffffff;
+    font-weight: 600;
+  }
+
+  .item-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .info-top {
     display: flex;
     align-items: center;
-    gap: 12px;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 3px;
+
+    .peer-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: #0f172a;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .last-time {
+      font-size: 11px;
+      color: #94a3b8;
+      flex-shrink: 0;
+    }
+  }
+
+  .item-tag-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 11px;
+    margin-bottom: 4px;
+
+    .item-tag-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .last-msg {
+    font-size: 12px;
+    color: #94a3b8;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .delete-btn {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    border: none;
+    background: rgba(255, 255, 255, 0.92);
+    color: #94a3b8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    transition: all 0.2s ease;
 
     &:hover {
-      background-color: #f5f7fa;
+      background: #fee2e2;
+      color: #ef4444;
     }
+  }
+}
 
-    &.active {
-      background-color: #E5F2FF
-    }
+.empty-list {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 
-    .avatar {
-      display: flex;
-      align-items: center;
-      gap: 10px;
+.context-menu {
+  position: fixed;
+  z-index: 2000;
+  background: #ffffff;
+  border: 1px solid #ebeef5;
+  border-radius: 10px;
+  padding: 6px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
 
-      img {
-        width: 40px;
-        height: 40px;
-        border-radius: 50%;
-        object-fit: cover;
-      }
+  .context-item {
+    border: none;
+    background: transparent;
+    padding: 8px 12px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    cursor: pointer;
 
-      span {
-        font-size: 14px;
-        font-weight: 500;
-        color: #303133;
-      }
-    }
-
-    .info {
-      flex: 1;
-      min-width: 0;
-
-      .item_name {
-        font-size: 11px;
-        font-weight: 400;
-        color: #303133;
-        margin-bottom: 4px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      .last-message {
-        font-size: 12px;
-        color: #909399;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+    &.danger {
+      color: #ef4444;
+      &:hover {
+        background: #fef2f2;
       }
     }
   }
 }
 
-.menu {
-  position: absolute;
-  background-color: rgb(255, 255, 255, 0.7);
-  border-radius: 4px;
-  padding: 8px 12px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
+@media (max-width: 720px) {
+  .chat-list-panel {
+    width: 84px;
 
-@media (max-width: 480px) {
-  .chat-list {
-    width: 96px;
-    flex: 0 0 96px;
-    .chat-item {
-      padding: 12px 8px;
+    .list-header {
+      padding: 0 8px;
       justify-content: center;
-      .info { display: none; }
+
+      .list-count {
+        display: none;
+      }
+    }
+
+    .chat-item {
+      justify-content: center;
+      padding: 10px 4px;
+
+      .item-info,
+      .delete-btn {
+        display: none;
+      }
     }
   }
 }

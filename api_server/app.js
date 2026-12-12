@@ -143,6 +143,10 @@ if (USE_HTTPS) {
         cert: fs.readFileSync("/etc/letsencrypt/live/naruseshiroha.top/fullchain.pem"),
     };
     https.createServer(options, app).listen(PORT, () => {
+      if(err) {
+        console.error(`HTTPS服务器启动失败: (端口:${PORT})`, err.message);
+        process.exit(1);
+      }
         console.log("HTTPS服务器启动");
     });
 } else {

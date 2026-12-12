@@ -9,7 +9,7 @@ export const getCategoryTree = () => request.get('/category/getCategoryTree')
 export const addCategory = (data) => request.post('/admin/category/addCategory',data)
 
 // 修改主分类
-export const updateCategory = (id) => request.put(`/admin/category/updateCategory/${id}`)
+export const updateCategory = (id, data) => request.put(`/admin/category/updateCategory/${id}`, data)
 
 // 删除主分类
 export const deleteCategory = (id) => request.delete(`/admin/category/deleteCategory/${id}`)
