@@ -175,31 +175,32 @@ export const senderMessageHandler = async (req, res) => {
       [sender_id],
     );
 
-    const senderInfo = userRows[0];
+    const senderInfo = userRows[0] || {};
+    const createdAt = new Date().toISOString();
+    const numericSessionId = Number(session_id);
 
     // 找接收者
-
     const receiver_id =
       session.user1_id === sender_id ? session.user2_id : session.user1_id;
 
+    const payload = {
+      id: result.insertId,
+      message_id: result.insertId,
+      session_id: numericSessionId,
+      sender_id,
+      content,
+      avatar: senderInfo.avatar || '',
+      username: senderInfo.username || '',
+      created_at: createdAt,
+    };
+
     const messageData = {
       type: "new_message",
-
-      session_id,
-
-      sender_id,
-
-      content,
-
-      avatar: senderInfo.avatar,
-
-      username: senderInfo.username,
+      ...payload,
     };
 
     // 接收者
-
     const receiver = onlineUsers[receiver_id];
-
     if (receiver) {
       // 仅向仍处于打开状态的连接推送，避免向已失效的旧连接写入导致500
       if (receiver.ws.readyState === 1) {
@@ -210,24 +211,19 @@ export const senderMessageHandler = async (req, res) => {
     }
 
     // 发送者
-
     const sender = onlineUsers[sender_id];
-
     if (sender) {
-      sender.ws.readyState === 1 && sender.ws.send(JSON.stringify(messageData));
+      if (sender.ws.readyState === 1) {
+        sender.ws.send(JSON.stringify(messageData));
+      } else {
+        delete onlineUsers[sender_id];
+      }
     }
 
     return res.send({
       status: 0,
-
       message: "发送消息成功",
-
-      data: {
-        id: result.insertId,
-        session_id,
-        sender_id,
-        content,
-      },
+      data: payload,
     });
   } catch (err) {
     console.error(err);

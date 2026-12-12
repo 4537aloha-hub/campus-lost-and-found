@@ -10,7 +10,7 @@ import { getMessage } from '@/api/chat'
 import { getItemDetail } from '@/api/home'
 import { applyClaim } from '@/api/user'
 import { useUserStore } from '@/stores/modules/userstore'
-import { getSocket, waitSocket } from '@/utils/socket'
+import { connectSocket, onSocketMessage } from '@/utils/socket'
 
 const props = defineProps({
   currentSession: {
@@ -107,70 +107,119 @@ watch(
   { immediate: true }
 )
 
-let wsHandler = null
+// 统一标准化并按 ID 去重追加消息，确保发送即时上屏且与 WS 推送不重复渲染
+const getMessageKeyId = (msg) => {
+  const raw = msg?.id ?? msg?.message_id
+  if (raw === null || raw === undefined || raw === '') return ''
+  return String(raw)
+}
 
-const attachWebSocketListener = () => {
-  const ws = getSocket()
-  if (!ws) return
+const appendMessageUnique = (incoming) => {
+  const normalizedId = getMessageKeyId(incoming)
+  const normalizedMsg = {
+    ...incoming,
+    id: incoming.id ?? incoming.message_id ?? `local-${Date.now()}-${Math.random()}`,
+    message_id: incoming.message_id ?? incoming.id ?? null,
+    created_at: incoming.created_at || new Date().toISOString(),
+    isMine: Number(incoming.sender_id) === Number(currentUserId.value)
+  }
 
-  wsHandler = (event) => {
-    try {
-      const data = JSON.parse(event.data)
-      if (data.type === 'new_message') {
-        if (props.currentSession && data.session_id === props.currentSession.session_id) {
-          messages.value.push({
-            id: `ws-${Date.now()}-${Math.random()}`,
-            sender_id: data.sender_id,
-            content: data.content,
-            avatar: data.avatar,
-            username: data.username,
-            created_at: new Date().toISOString(),
-            isMine: data.sender_id === currentUserId.value
-          })
-        }
+  // 1. 优先按权威数据库 ID 去重
+  if (normalizedId && !normalizedId.startsWith('local-')) {
+    const existingIdx = messages.value.findIndex((m) => getMessageKeyId(m) === normalizedId)
+    if (existingIdx !== -1) {
+      messages.value[existingIdx] = {
+        ...messages.value[existingIdx],
+        ...normalizedMsg
       }
-    } catch (err) {
-      console.error('解析 WebSocket 消息失败:', err)
+      return
+    }
+
+    // 若本地先插入了无数据库 ID 的临时兜底消息，收到同内容同发送者的权威推送时原地升级
+    const now = Date.now()
+    const tempIdx = messages.value.findIndex((m) => {
+      const mId = getMessageKeyId(m)
+      if (!mId.startsWith('local-')) return false
+      const mTime = new Date(m.created_at || 0).getTime()
+      return (
+        Number(m.sender_id) === Number(normalizedMsg.sender_id) &&
+        m.content === normalizedMsg.content &&
+        Math.abs(now - mTime) < 15000
+      )
+    })
+    if (tempIdx !== -1) {
+      messages.value[tempIdx] = normalizedMsg
+      return
+    }
+  } else {
+    // 兼容旧版后端 WS 推送不含 id 时：10 秒内同发送者同内容视为已上屏的同一条消息
+    const now = Date.now()
+    const dupIdx = messages.value.findIndex((m) => {
+      const mTime = new Date(m.created_at || 0).getTime()
+      return (
+        Number(m.sender_id) === Number(normalizedMsg.sender_id) &&
+        m.content === normalizedMsg.content &&
+        Math.abs(now - mTime) < 10000
+      )
+    })
+    if (dupIdx !== -1) {
+      return
     }
   }
 
-  ws.addEventListener('message', wsHandler)
+  messages.value.push(normalizedMsg)
 }
 
-const removeWebSocketListener = () => {
-  const ws = getSocket()
-  if (ws && wsHandler) {
-    ws.removeEventListener('message', wsHandler)
-  }
+let unsubscribeSocket = null
+
+// HTTP 发送成功后立即将消息上屏，不依赖 WS 推送到达；WS 后续推送将按 ID 自动去重
+const handleSendSuccess = (payload) => {
+  const isObj = payload && typeof payload === 'object'
+  const text = isObj ? payload.content : String(payload || '')
+  const serverMsg = isObj ? payload.serverMessage : null
+
+  appendMessageUnique({
+    id: serverMsg?.id ?? serverMsg?.message_id ?? `local-${Date.now()}`,
+    message_id: serverMsg?.message_id ?? serverMsg?.id ?? null,
+    session_id: props.currentSession?.session_id,
+    sender_id: serverMsg?.sender_id ?? currentUserId.value,
+    content: serverMsg?.content ?? text,
+    avatar: serverMsg?.avatar || userStore.userInfo?.avatar || '',
+    username: serverMsg?.username || userStore.userInfo?.username || '我',
+    created_at: serverMsg?.created_at || new Date().toISOString()
+  })
 }
 
-// 发送成功后若 WS 未连接，做本地兜底回显
-const handleSendSuccess = (content) => {
-  const ws = getSocket()
-  if (!ws || ws.readyState !== 1) {
-    messages.value.push({
-      id: `local-${Date.now()}`,
-      sender_id: currentUserId.value,
-      content,
-      avatar: userStore.userInfo?.avatar,
-      username: userStore.userInfo?.username,
-      created_at: new Date().toISOString(),
-      isMine: true
-    })
+onMounted(() => {
+  // 确保全局单例 WS 已建立（若已连接则直接复用，绝不销毁重建）
+  if (userStore.userInfo?.id && userStore.token) {
+    connectSocket(userStore.userInfo, userStore.token)
   }
-}
 
-onMounted(async () => {
-  try {
-    await waitSocket()
-    attachWebSocketListener()
-  } catch (err) {
-    console.warn('WebSocket 尚未建立:', err)
-  }
+  // 订阅全局 WS 消息总线（重连后自动持续有效，切会话或卸载组件只取消订阅而不关连接）
+  unsubscribeSocket = onSocketMessage((data) => {
+    if (data.type !== 'new_message') return
+    if (
+      props.currentSession &&
+      Number(data.session_id) === Number(props.currentSession.session_id)
+    ) {
+      appendMessageUnique({
+        id: data.id ?? data.message_id,
+        message_id: data.message_id ?? data.id,
+        session_id: data.session_id,
+        sender_id: data.sender_id,
+        content: data.content,
+        avatar: data.avatar,
+        username: data.username,
+        created_at: data.created_at || new Date().toISOString()
+      })
+    }
+  })
 })
 
 onUnmounted(() => {
-  removeWebSocketListener()
+  unsubscribeSocket?.()
+  unsubscribeSocket = null
 })
 </script>
 

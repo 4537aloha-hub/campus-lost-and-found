@@ -5,7 +5,6 @@ import { ElMessage } from 'element-plus'
 import { User, Lock, ArrowLeft } from 'lucide-vue-next'
 import { useUserStore } from '@/stores/modules/userstore'
 import { postLogin } from '@/api/user'
-import { connectSocket } from '@/utils/socket'
 import logoImg from '@/assets/imgs/Campus_Lost_Found_Logo.png'
 
 const REMEMBER_KEY = 'campus_remembered_account'
@@ -55,12 +54,9 @@ const handleLogin = async () => {
 
       ElMessage.success(res.message || '登录成功')
 
-      // 保存 token 与用户信息
+      // 保存 token 与用户信息（全局单例 WebSocket 由 App.vue 监听登录态统一建立，避免重复建连互杀）
       userStore.setToken(res.token)
       userStore.UserInfo(res.userInfo)
-
-      // 连接 WebSocket 服务器
-      connectSocket(userStore.userInfo, userStore.token)
 
       // 保留原有路由跳转逻辑
       const redirect = route.query.redirect || '/'

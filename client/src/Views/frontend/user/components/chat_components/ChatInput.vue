@@ -31,14 +31,19 @@ const handleSendMessage = async () => {
 
   sending.value = true
   try {
-    await sendMessage({
+    const res = await sendMessage({
       session_id: props.sessionId,
       content: trimmed
     })
-    emit('send-success', trimmed)
+    emit('send-success', {
+      content: trimmed,
+      serverMessage: res?.data || null
+    })
     content.value = ''
   } catch (err) {
-    ElMessage.error(err?.message || '发送消息失败')
+    if (!err?._toastShown) {
+      ElMessage.error(err?.message || '发送消息失败')
+    }
   } finally {
     sending.value = false
   }
