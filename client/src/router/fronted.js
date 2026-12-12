@@ -4,6 +4,7 @@ import Home from '@/Views/frontend/home/home.vue'
 import authRoutes from './auth.js'
 import adminRoutes from './admin.js'
 import { useUserStore } from '@/stores/modules/userstore'
+import { topProgress } from '@/utils/topProgress'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -238,15 +239,25 @@ const parseJwtPayload = (rawToken) => {
 let isFetchingUser = false
 
 router.beforeEach((to, from, next) => {
+  topProgress.start()
+
   const userStore = useUserStore()
 
-  const token = userStore.token
+  // 兼容同步读取 Pinia 与 localStorage 中的 Token，不等待任何后端接口
+  let token = userStore.token
+  if (!token) {
+    const localToken = localStorage.getItem('token')
+    if (localToken) {
+      userStore.setToken(localToken)
+      token = localToken
+    }
+  }
   const userInfo = userStore.userInfo
 
   // 1. 未登录
   if (!token) {
     if (to.meta.requiresAuth) {
-      next('/login')
+      next({ path: '/login', query: { redirect: to.fullPath } })
       return
     }
     next()
@@ -280,28 +291,23 @@ router.beforeEach((to, from, next) => {
     return
   }
 
-  // 3. 本地存在 Token 但 userInfo 尚未加载：先通过 JWT payload 同步校验并放行，后台异步补全用户信息
+  // 3. 本地存在 Token 但 userInfo 尚未水合：同步解析 JWT payload 放行，后台异步静默刷新资料
+  //    若 Token 实际已失效，由 Axios 401/鉴权拦截器统一清理并跳转登录页
   const payload = parseJwtPayload(token)
   if (payload?.exp && payload.exp * 1000 <= Date.now()) {
-    // Token 已明显过期，直接清理并跳转登录
     userStore.token = ''
     userStore.userInfo = null
     localStorage.removeItem('token')
-    next(to.meta.requiresAuth ? '/login' : undefined)
+    next(to.meta.requiresAuth ? { path: '/login', query: { redirect: to.fullPath } } : undefined)
     return
   }
 
   if (!isFetchingUser) {
     isFetchingUser = true
     userStore
-      .FetUserInfo()
+      .FetUserInfo({ silentError: true })
       .catch(() => {
-        userStore.token = ''
-        userStore.userInfo = null
-        localStorage.removeItem('token')
-        if (router.currentRoute.value.meta.requiresAuth) {
-          router.replace('/login')
-        }
+        // 鉴权失败交由 Axios 拦截器统一处理，此处仅释放并发锁
       })
       .finally(() => {
         isFetchingUser = false
@@ -324,6 +330,14 @@ router.beforeEach((to, from, next) => {
   }
 
   next()
+})
+
+router.afterEach(() => {
+  topProgress.done()
+})
+
+router.onError(() => {
+  topProgress.done()
 })
 
 export default router

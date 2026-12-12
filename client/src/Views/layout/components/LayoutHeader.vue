@@ -13,6 +13,7 @@ import {
   Menu
 } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/modules/userstore'
+import { preloadFrontendRoute } from '@/utils/routePreload'
 import logoImg from '@/assets/imgs/Campus_Lost_Found_Logo.png'
 
 const emit = defineEmits(['open-publish'])
@@ -70,13 +71,18 @@ const handleMobileNav = (path) => {
   router.push(path)
 }
 
-onMounted(async () => {
+const handlePublishHover = () => {
+  if (!userStore.token) {
+    preloadFrontendRoute('/login')
+  }
+}
+
+onMounted(() => {
+  // 后台静默补全用户信息，不阻塞首屏渲染
   if (userStore.token && !userStore.userInfo) {
-    try {
-      await userStore.FetUserInfo()
-    } catch (err) {
+    userStore.FetUserInfo({ silentError: true }).catch((err) => {
       console.error('LayoutHeader 获取用户信息失败:', err?.message || err)
-    }
+    })
   }
 })
 </script>
@@ -103,6 +109,8 @@ onMounted(async () => {
           :to="item.path"
           class="nav-link"
           :class="{ active: isNavActive(item) }"
+          @mouseenter="preloadFrontendRoute(item.path)"
+          @focus="preloadFrontendRoute(item.path)"
         >
           <span>{{ item.label }}</span>
           <span class="active-indicator"></span>
@@ -116,6 +124,7 @@ onMounted(async () => {
           round
           class="publish-btn"
           :icon="Plus"
+          @mouseenter="handlePublishHover"
           @click="handlePublishClick"
         >
           发布信息
@@ -142,16 +151,33 @@ onMounted(async () => {
                 <div class="brief-name">{{ userStore.userInfo.username }}</div>
                 <div class="brief-id">学号：{{ userStore.userInfo.student_id || '--' }}</div>
               </div>
-              <el-dropdown-item command="/user/profile" :icon="User" divided>
+              <el-dropdown-item
+                command="/user/profile"
+                :icon="User"
+                divided
+                @mouseenter="preloadFrontendRoute('/user/profile')"
+              >
                 基本资料
               </el-dropdown-item>
-              <el-dropdown-item command="/user/found" :icon="Document">
+              <el-dropdown-item
+                command="/user/found"
+                :icon="Document"
+                @mouseenter="preloadFrontendRoute('/user/found')"
+              >
                 我发布的
               </el-dropdown-item>
-              <el-dropdown-item command="/user/chats" :icon="ChatDotRound">
+              <el-dropdown-item
+                command="/user/chats"
+                :icon="ChatDotRound"
+                @mouseenter="preloadFrontendRoute('/user/chats')"
+              >
                 发起的会话
               </el-dropdown-item>
-              <el-dropdown-item command="/user/security" :icon="Lock">
+              <el-dropdown-item
+                command="/user/security"
+                :icon="Lock"
+                @mouseenter="preloadFrontendRoute('/user/security')"
+              >
                 安全中心
               </el-dropdown-item>
               <el-dropdown-item command="logout" :icon="SwitchButton" divided class="logout-item">
@@ -163,8 +189,22 @@ onMounted(async () => {
 
         <!-- 未登录按钮 -->
         <div v-else class="auth-actions">
-          <el-button text @click="router.push('/login')">登录</el-button>
-          <el-button plain round size="small" @click="router.push('/register')">注册</el-button>
+          <el-button
+            text
+            @mouseenter="preloadFrontendRoute('/login')"
+            @click="router.push('/login')"
+          >
+            登录
+          </el-button>
+          <el-button
+            plain
+            round
+            size="small"
+            @mouseenter="preloadFrontendRoute('/register')"
+            @click="router.push('/register')"
+          >
+            注册
+          </el-button>
         </div>
 
         <!-- 移动端汉堡按钮 -->

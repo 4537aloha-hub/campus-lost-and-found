@@ -1,10 +1,14 @@
 <script setup>
-import { ref, provide } from 'vue'
+import { ref, provide, onMounted, onUnmounted } from 'vue'
+import { useRoute } from 'vue-router'
 import LayoutHeader from './components/LayoutHeader.vue'
 import PublishItems from '@/Views/frontend/user/components/PublishItems.vue'
+import { scheduleCoreFrontendPreload } from '@/utils/routePreload'
 
+const route = useRoute()
 const publishDialogRef = ref(null)
 const publishRefreshTick = ref(0)
+let cancelPreload = null
 
 const openPublishDialog = (options = {}) => {
   publishDialogRef.value?.open(options)
@@ -16,6 +20,15 @@ const handlePublishSuccess = () => {
 
 provide('openPublishDialog', openPublishDialog)
 provide('publishRefreshTick', publishRefreshTick)
+
+onMounted(() => {
+  // 浏览器空闲时静默预加载前台核心路由（失物中心、招领大厅、我的、详情页）
+  cancelPreload = scheduleCoreFrontendPreload(route.path)
+})
+
+onUnmounted(() => {
+  cancelPreload?.()
+})
 </script>
 
 <template>

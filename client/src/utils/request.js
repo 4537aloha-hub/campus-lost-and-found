@@ -123,6 +123,49 @@ const releasePendingLock = (config) => {
   pendingWriteMap.delete(config._requestKey);
 };
 
+// 统一处理 401 / Token 失效：清理登录态并跳转登录页（防并发重复跳转）
+let isHandlingAuthExpired = false;
+
+const isAuthExpiredMessage = (msg = "") => {
+  return /身份认证失败|登录状态已失效|未登录|token.*(无效|过期)/i.test(String(msg));
+};
+
+const handleAuthExpired = (msg = "登录状态已失效，请重新登录") => {
+  if (isHandlingAuthExpired) return;
+  isHandlingAuthExpired = true;
+
+  try {
+    const userStore = useUserStore();
+    const adminStore = useAdminStore();
+    userStore.token = "";
+    userStore.userInfo = null;
+    adminStore.adminToken = "";
+    adminStore.adminInfo = null;
+    localStorage.removeItem("token");
+    sessionStorage.removeItem("adminViewFrontend");
+  } catch {
+    // 忽略 store 未初始化场景
+  }
+
+  ElMessage({ message: msg, type: "warning", grouping: true });
+
+  import("@/router/fronted")
+    .then(({ default: router }) => {
+      const current = router.currentRoute.value;
+      if (current?.path !== "/login") {
+        router.replace({
+          path: "/login",
+          query: current?.fullPath ? { redirect: current.fullPath } : undefined,
+        });
+      }
+    })
+    .finally(() => {
+      setTimeout(() => {
+        isHandlingAuthExpired = false;
+      }, 1500);
+    });
+};
+
 // 请求拦截器
 const handleRequestFulfilled = (config) => {
   const method = (config.method || "get").toLowerCase();
@@ -205,6 +248,16 @@ const handleResponseFulfilled = (response) => {
     const rawMsg =
       data.message || data.msg || data.error || "请求失败，请稍后重试";
     const msg = sanitizeDisplayMessage(rawMsg);
+
+    // 后端 express-jwt 校验失败返回 status=1 且消息为「身份认证失败」时，统一清理态并跳转登录页
+    if (isAuthExpiredMessage(rawMsg)) {
+      handleAuthExpired(msg);
+      const err = new Error(msg);
+      err._toastShown = true;
+      err.response = response;
+      return Promise.reject(err);
+    }
+
     const shouldToast = !response.config?.silentError;
     if (shouldToast) {
       ElMessage({ message: msg, type: "error", grouping: true });
@@ -235,6 +288,17 @@ const createResponseRejectedHandler = (instance) => async (error) => {
   }
 
   const msg = extractErrorMessage(error);
+
+  // HTTP 401 未授权：统一清理本地登录态并跳转登录页
+  if (error?.response?.status === 401 || isAuthExpiredMessage(msg)) {
+    handleAuthExpired(msg);
+    if (error && typeof error === "object") {
+      error._toastShown = true;
+      error.message = msg;
+    }
+    return Promise.reject(error);
+  }
+
   const shouldToast = !error?.config?.silentError;
 
   if (shouldToast) {

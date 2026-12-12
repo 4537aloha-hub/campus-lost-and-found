@@ -2,6 +2,7 @@
 import { watch } from 'vue'
 import { connectSocket } from './utils/socket'
 import { useUserStore } from '@/stores/modules/userstore'
+import TopProgressBar from '@/Views/components/TopProgressBar.vue'
 
 const userStore = useUserStore()
 
@@ -17,6 +18,7 @@ watch(
 </script>
 
 <template>
+  <TopProgressBar />
   <router-view />
 </template>
 
