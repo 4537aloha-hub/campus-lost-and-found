@@ -96,7 +96,6 @@ onDeactivated(() => {
     <!-- 最新招领 -->
     <HomePanel
       title="最新招领"
-      subtitle="热心同学捡到的物品，快来看看有没有你的"
       more-link="/publish"
       more-text="进入招领大厅"
       accent="#2563eb"
@@ -134,7 +133,6 @@ onDeactivated(() => {
     <!-- 最新失物 -->
     <HomePanel
       title="最新失物"
-      subtitle="同学们正在焦急寻找的物品，有线索请及时联系"
       more-link="/lost"
       more-text="进入失物中心"
       accent="#f59e0b"

@@ -703,10 +703,7 @@ onUnmounted(() => {
       <div class="chart-grid">
         <div class="chart-card saas-card">
           <div class="chart-header">
-            <div>
-              <h3>用户增长趋势</h3>
-              <p>近 7 日新增注册用户变化</p>
-            </div>
+            <h3>用户增长趋势</h3>
             <span class="saas-pill blue">近 7 日</span>
           </div>
           <div class="chart-stage">
@@ -730,10 +727,7 @@ onUnmounted(() => {
 
         <div class="chart-card saas-card">
           <div class="chart-header">
-            <div>
-              <h3>物品发布趋势</h3>
-              <p>近 7 日平台失物与招领发布量</p>
-            </div>
+            <h3>物品发布趋势</h3>
             <span class="saas-pill green">近 7 日</span>
           </div>
           <div class="chart-stage">
@@ -759,10 +753,7 @@ onUnmounted(() => {
       <div class="chart-grid">
         <div class="chart-card saas-card">
           <div class="chart-header">
-            <div>
-              <h3>物品认领情况</h3>
-              <p>已认领与未认领物品分布占比</p>
-            </div>
+            <h3>物品认领情况</h3>
             <span class="saas-pill slate">全量统计</span>
           </div>
           <div class="chart-stage donut-stage">
@@ -787,10 +778,7 @@ onUnmounted(() => {
 
         <div class="chart-card saas-card">
           <div class="chart-header">
-            <div>
-              <h3>物品审核情况</h3>
-              <p>已审核与待审核物品处理进度</p>
-            </div>
+            <h3>物品审核情况</h3>
             <span class="saas-pill slate">全量统计</span>
           </div>
           <div class="chart-stage donut-stage">
@@ -1062,7 +1050,7 @@ onUnmounted(() => {
 
 .chart-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 12px;
@@ -1072,12 +1060,6 @@ onUnmounted(() => {
     font-size: 15px;
     font-weight: 600;
     color: #0f172a;
-  }
-
-  p {
-    margin: 3px 0 0;
-    font-size: 12px;
-    color: #94a3b8;
   }
 }
 

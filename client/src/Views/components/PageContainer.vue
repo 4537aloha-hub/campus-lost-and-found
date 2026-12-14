@@ -3,10 +3,6 @@ defineProps({
   title: {
     required: true,
     type: String
-  },
-  subtitle: {
-    type: String,
-    default: ''
   }
 })
 </script>
@@ -16,7 +12,6 @@ defineProps({
     <div class="page-header">
       <div class="title-wrap">
         <h2 class="page-title">{{ title }}</h2>
-        <p v-if="subtitle" class="page-subtitle">{{ subtitle }}</p>
       </div>
       <div class="header-actions">
         <slot name="button" />
@@ -50,12 +45,6 @@ defineProps({
     font-size: 18px;
     font-weight: 700;
     color: #0f172a;
-  }
-
-  .page-subtitle {
-    margin: 4px 0 0;
-    font-size: 13px;
-    color: #64748b;
   }
 
   .header-actions {

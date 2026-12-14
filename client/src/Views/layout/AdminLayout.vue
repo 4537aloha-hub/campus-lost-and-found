@@ -188,7 +188,6 @@ onUnmounted(() => {
         </div>
         <div v-if="!isCollapsed" class="brand-info">
           <span class="brand-title">失物招领</span>
-          <span class="brand-sub">Admin Console</span>
         </div>
       </div>
 
@@ -400,14 +399,6 @@ onUnmounted(() => {
       color: #0f172a;
       line-height: 1.25;
       letter-spacing: -0.01em;
-    }
-
-    .brand-sub {
-      font-size: 11px;
-      font-weight: 500;
-      color: #94a3b8;
-      line-height: 1.2;
-      margin-top: 1px;
     }
   }
 }

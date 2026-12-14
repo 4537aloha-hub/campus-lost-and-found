@@ -197,7 +197,6 @@ onUnmounted(() => {
           <img :src="logoImg" alt="校园失物招领" class="brand-logo-img" />
         </div>
         <h1 class="auth-title">创建新账号</h1>
-        <p class="auth-subtitle">注册账号后即可登录账号，使用完整功能</p>
       </div>
 
       <!-- 紧凑双列注册表单 -->
@@ -406,18 +405,11 @@ onUnmounted(() => {
 }
 
 .auth-title {
-  margin: 0 0 4px;
+  margin: 0;
   font-size: 20px;
   font-weight: 700;
   color: #0f172a;
   letter-spacing: -0.01em;
-}
-
-.auth-subtitle {
-  margin: 0;
-  font-size: 13px;
-  color: #64748b;
-  line-height: 1.45;
 }
 
 .auth-form {

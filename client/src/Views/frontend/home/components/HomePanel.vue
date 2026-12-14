@@ -6,10 +6,6 @@ defineProps({
     type: String,
     required: true
   },
-  subtitle: {
-    type: String,
-    default: ''
-  },
   moreLink: {
     type: String,
     default: ''
@@ -30,10 +26,7 @@ defineProps({
     <div class="panel-header">
       <div class="title-group">
         <span class="title-bar" :style="{ background: accent }"></span>
-        <div>
-          <h2 class="panel-title">{{ title }}</h2>
-          <p v-if="subtitle" class="panel-subtitle">{{ subtitle }}</p>
-        </div>
+        <h2 class="panel-title">{{ title }}</h2>
       </div>
 
       <RouterLink v-if="moreLink" :to="moreLink" class="more-link">
@@ -81,12 +74,6 @@ defineProps({
     font-weight: 700;
     color: #0f172a;
     line-height: 1.2;
-  }
-
-  .panel-subtitle {
-    margin: 4px 0 0;
-    font-size: 13px;
-    color: #64748b;
   }
 }
 

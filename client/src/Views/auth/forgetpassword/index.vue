@@ -218,7 +218,6 @@ onUnmounted(() => {
   <div class="forget-password">
     <div class="welcome-box">
       <div class="welcome-message">忘记密码</div>
-      <div class="welcome-subtitle">按照步骤完成身份校验，安全重置登录密码</div>
     </div>
 
     <div class="form-box">
@@ -304,12 +303,6 @@ onUnmounted(() => {
   font-size: 32px;
   font-weight: 700;
   color: #1f2937;
-  margin-bottom: 8px;
-}
-
-.welcome-subtitle {
-  font-size: 14px;
-  color: #6b7280;
 }
 
 .form-box {

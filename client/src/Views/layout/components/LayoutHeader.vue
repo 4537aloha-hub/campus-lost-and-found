@@ -99,7 +99,6 @@ onMounted(() => {
         </div>
         <div class="brand-text">
           <span class="brand-name">校园失物招领</span>
-          <span class="brand-sub">Campus Lost &amp; Found</span>
         </div>
       </RouterLink>
 
@@ -325,12 +324,6 @@ onMounted(() => {
       color: #0f172a;
       letter-spacing: 0.3px;
     }
-
-    .brand-sub {
-      font-size: 11px;
-      color: #94a3b8;
-      font-weight: 500;
-    }
   }
 }
 
@@ -527,10 +520,6 @@ onMounted(() => {
 }
 
 @media (max-width: 900px) {
-  .brand .brand-sub {
-    display: none;
-  }
-
   .nav-menu .nav-link {
     padding: 0 12px;
   }

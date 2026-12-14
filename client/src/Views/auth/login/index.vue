@@ -95,7 +95,6 @@ const handleLogin = async () => {
           <img :src="logoImg" alt="校园失物招领" class="brand-logo-img" />
         </div>
         <h1 class="auth-title">校园失物招领系统</h1>
-        <p class="auth-subtitle">登录账号后即可发布信息与管理认领进度</p>
       </div>
 
       <!-- 登录表单 -->
@@ -242,18 +241,11 @@ const handleLogin = async () => {
 }
 
 .auth-title {
-  margin: 0 0 6px;
+  margin: 0;
   font-size: 22px;
   font-weight: 700;
   color: #0f172a;
   letter-spacing: -0.01em;
-}
-
-.auth-subtitle {
-  margin: 0;
-  font-size: 13px;
-  color: #64748b;
-  line-height: 1.5;
 }
 
 .auth-form {

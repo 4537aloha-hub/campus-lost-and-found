@@ -480,12 +480,6 @@ onMounted(() => {
     color: #0f172a;
     line-height: 1.3;
   }
-
-  .dialog-subtitle {
-    margin: 3px 0 0;
-    font-size: 12px;
-    color: #64748b;
-  }
 }
 
 .type-segment {

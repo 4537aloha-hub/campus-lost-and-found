@@ -6,6 +6,7 @@ import { Message, Key } from '@element-plus/icons-vue'
 import { sendEmailCode, verifyEmailCode } from '@/api/user'
 import Breadcrumbs from '@/Views/components/Breadcrumbs.vue'
 import { useUserStore } from '@/stores/modules/userstore'
+import { maskEmail } from '@/utils/mask'
 
 const userStore = useUserStore()
 const route = useRoute()
@@ -18,6 +19,7 @@ const countdown = ref(0)
 let timer = null
 
 const currentEmail = computed(() => userStore.userInfo?.email || '')
+const maskedEmail = computed(() => maskEmail(currentEmail.value))
 const disabled = computed(() => !code.value.trim())
 
 const startCountdown = () => {
@@ -102,7 +104,7 @@ onUnmounted(() => {
         <h2>验证原邮箱</h2>
         <p>
           当前正在更换登录邮箱，请先验证原绑定邮箱
-          <strong v-if="currentEmail">{{ currentEmail }}</strong>
+          <strong v-if="maskedEmail">{{ maskedEmail }}</strong>
         </p>
       </div>
 

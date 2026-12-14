@@ -6,12 +6,14 @@ import { Key, CircleCheck } from '@element-plus/icons-vue'
 import { sendEmailCode, verifyEmailCode } from '@/api/user'
 import { useUserStore } from '@/stores/modules/userstore'
 import Breadcrumbs from '@/Views/components/Breadcrumbs.vue'
+import { maskEmail } from '@/utils/mask'
 
 const userStore = useUserStore()
 const route = useRoute()
 const router = useRouter()
 
-const email = computed(() => route.query.email || '')
+const email = computed(() => window.history.state?.email || route.query.email || '')
+const maskedEmail = computed(() => maskEmail(email.value))
 const code = ref('')
 const sending = ref(false)
 const verifying = ref(false)
@@ -109,7 +111,7 @@ const verifyCode = async () => {
         </div>
         <h2>验证新邮箱</h2>
         <p>
-          验证码已发送至 <strong>{{ email }}</strong>，请输入验证码完成绑定
+          验证码已发送至 <strong>{{ maskedEmail }}</strong>，请输入验证码完成绑定
         </p>
       </div>
 

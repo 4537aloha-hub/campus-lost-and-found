@@ -38,7 +38,7 @@ const sendCode = async () => {
     })
     userStore.setUpdateEmailStep(2)
     ElMessage.success('验证码已发送至新邮箱')
-    router.replace({ name: 'newemailverify', query: { email: targetEmail } })
+    router.replace({ name: 'newemailverify', state: { email: targetEmail } })
   } catch (error) {
     ElMessage.error(error?.message || '发送验证码失败')
   } finally {
