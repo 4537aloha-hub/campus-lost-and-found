@@ -5,6 +5,7 @@ import { UploadCloud, RefreshCw, Link2 } from 'lucide-vue-next'
 import { useUserStore } from '@/stores/modules/userstore'
 import { addBanner, updateBanner } from '@/api/admin'
 import { uploadRequest } from '@/utils/request'
+import BannerPreviewStage from './BannerPreviewStage.vue'
 
 const emit = defineEmits(['success'])
 
@@ -29,6 +30,7 @@ const defaultForm = {
 
 const formData = ref({ ...defaultForm })
 const previewImg = ref('')
+const showFrontendOverlay = ref(true)
 
 const revokeBlobPreview = () => {
   if (previewImg.value && previewImg.value.startsWith('blob:')) {
@@ -41,6 +43,7 @@ const resetForm = () => {
   formData.value = { ...defaultForm }
   previewImg.value = ''
   imageFile.value = null
+  showFrontendOverlay.value = true
 }
 
 const open = (row = {}) => {
@@ -142,14 +145,21 @@ onUnmounted(() => {
   <el-dialog
     v-model="dialogVisible"
     :title="formData.id ? '编辑轮播图' : '新增轮播图'"
-    width="540px"
-    class="admin-saas-dialog"
+    width="720px"
+    class="admin-saas-dialog banner-edit-dialog"
     :close-on-click-modal="false"
     destroy-on-close
   >
     <el-form :model="formData" label-position="top" class="banner-form">
-      <!-- 16:9 拖拽/点击封面上传区 -->
-      <el-form-item label="轮播封面图（16:9）" required>
+      <!-- 前台 1192×340（约 3.5:1）等比拖拽/点击封面上传区 -->
+      <el-form-item>
+        <div v-if="previewImg" class="preview-toolbar">
+          <div class="overlay-toggle">
+            <span class="toggle-text">前台浮层效果</span>
+            <el-switch v-model="showFrontendOverlay" size="small" />
+          </div>
+        </div>
+
         <el-upload
           drag
           action="#"
@@ -160,7 +170,11 @@ onUnmounted(() => {
           class="banner-uploader"
         >
           <div v-if="previewImg" class="upload-preview-stage">
-            <img :src="previewImg" alt="轮播图预览" class="preview-cover" />
+            <BannerPreviewStage
+              :image-url="previewImg"
+              :title="formData.title"
+              :show-overlay="showFrontendOverlay"
+            />
             <div class="replace-overlay">
               <span class="replace-pill">
                 <RefreshCw :size="15" :stroke-width="1.75" />
@@ -174,7 +188,7 @@ onUnmounted(() => {
               <UploadCloud :size="22" :stroke-width="1.75" />
             </div>
             <div class="upload-title">点击或将图片拖拽至此处上传</div>
-            <div class="upload-sub">推荐 16:9 宽屏比例（如 1920×1080），支持 JPG / PNG / WebP</div>
+            <div class="upload-sub">推荐 3.5:1 宽幅比例（如 1440×410 或 1192×340），支持 JPG / PNG / WebP</div>
           </div>
         </el-upload>
       </el-form-item>
@@ -255,6 +269,24 @@ onUnmounted(() => {
   }
 }
 
+.preview-toolbar {
+  width: 100%;
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.overlay-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  .toggle-text {
+    font-size: 12px;
+    color: #64748b;
+  }
+}
+
 .banner-uploader {
   width: 100%;
 
@@ -265,9 +297,9 @@ onUnmounted(() => {
 
   :deep(.el-upload-dragger) {
     width: 100%;
-    aspect-ratio: 16 / 9;
+    aspect-ratio: 1192 / 340;
     padding: 0;
-    border-radius: 12px;
+    border-radius: 14px;
     border: 1.5px dashed #cbd5e1;
     background: #f8fafc;
     overflow: hidden;
@@ -323,16 +355,10 @@ onUnmounted(() => {
   width: 100%;
   height: 100%;
 
-  .preview-cover {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-
   .replace-overlay {
     position: absolute;
     inset: 0;
+    z-index: 5;
     background: rgba(15, 23, 42, 0.48);
     backdrop-filter: blur(2px);
     display: flex;

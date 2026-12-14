@@ -18,6 +18,7 @@ import {
   updateBannerStatus
 } from '@/api/admin'
 import BannerDialog from './componenets/BannerDialog.vue'
+import BannerPreviewStage from './componenets/BannerPreviewStage.vue'
 
 defineOptions({ name: 'AdminBanners' })
 
@@ -218,7 +219,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- 3 列 16:9 视觉卡片网格 -->
+    <!-- 2 列前台等比（1192×340）视觉卡片网格 -->
     <div v-loading="loading" class="banner-grid-wrap">
       <div v-if="banners.length > 0" class="banner-grid">
         <article
@@ -226,7 +227,7 @@ onUnmounted(() => {
           :key="item.id"
           class="banner-card saas-card saas-card-hover"
         >
-          <!-- 16:9 封面图区 -->
+          <!-- 前台 1192×340 等比封面图区 -->
           <div class="cover-box" @click="openLightbox(item)">
             <img :src="item.image_url" :alt="item.title" loading="lazy" class="cover-img" />
 
@@ -330,7 +331,7 @@ onUnmounted(() => {
     <el-dialog
       v-model="carouselPreviewVisible"
       title="前台轮播效果预览"
-      width="780px"
+      width="980px"
       class="admin-saas-dialog carousel-preview-dialog"
       destroy-on-close
     >
@@ -342,18 +343,14 @@ onUnmounted(() => {
         >
           <transition name="slide-fade" mode="out-in">
             <div :key="currentSlide.id" class="slide-frame">
-              <img :src="currentSlide.image_url" :alt="currentSlide.title" class="slide-img" />
-              <div class="slide-caption">
-                <div class="caption-left">
-                  <span class="caption-sort tabular-nums">
-                    {{ formatSortWeight(currentSlide.sort) }}
-                  </span>
-                  <span class="caption-title">{{ currentSlide.title || '未命名轮播图' }}</span>
-                </div>
-                <span class="caption-counter tabular-nums">
-                  {{ activeSlideIndex + 1 }} / {{ activeBanners.length }}
-                </span>
-              </div>
+              <BannerPreviewStage
+                :image-url="currentSlide.image_url"
+                :title="currentSlide.title"
+                :show-overlay="true"
+                :slide-count="activeBanners.length"
+                :active-index="activeSlideIndex"
+                @select-slide="goToSlide"
+              />
             </div>
           </transition>
 
@@ -376,31 +373,21 @@ onUnmounted(() => {
               <ChevronRight :size="20" :stroke-width="2" />
             </button>
           </template>
-
-          <!-- 底部圆点指示器 -->
-          <div v-if="activeBanners.length > 1" class="carousel-dots">
-            <button
-              v-for="(slide, idx) in activeBanners"
-              :key="slide.id"
-              type="button"
-              :class="['dot-btn', { active: idx === activeSlideIndex }]"
-              :aria-label="`切换到第 ${idx + 1} 张`"
-              @click="goToSlide(idx)"
-            ></button>
-          </div>
         </div>
 
         <!-- 底部预览信息栏 -->
         <div class="simulator-meta">
-          <div class="sim-link">
-            <Link2 :size="14" :stroke-width="1.75" />
-            <span>
-              {{ hasValidLink(currentSlide?.link_url) ? currentSlide.link_url : '无跳转链接' }}
+          <div class="sim-left">
+            <span class="sim-sort tabular-nums">
+              {{ formatSortWeight(currentSlide?.sort) }}
             </span>
+            <div class="sim-link">
+              <Link2 :size="14" :stroke-width="1.75" />
+              <span>
+                {{ hasValidLink(currentSlide?.link_url) ? currentSlide.link_url : '无跳转链接' }}
+              </span>
+            </div>
           </div>
-          <span class="sim-tip tabular-nums">
-            共 {{ activeBanners.length }} 张显示中轮播图 · 按排序权重正序轮播（悬停可暂停）
-          </span>
         </div>
       </div>
 
@@ -469,14 +456,14 @@ onUnmounted(() => {
   }
 }
 
-/* 3 列响应式网格 */
+/* 2 列响应式网格 */
 .banner-grid-wrap {
   min-height: 220px;
 }
 
 .banner-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
   align-items: stretch;
 }
@@ -488,11 +475,11 @@ onUnmounted(() => {
   min-width: 0;
 }
 
-/* 16:9 封面区域 */
+/* 前台 1192×340 等比封面区域 */
 .cover-box {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 1192 / 340;
   overflow: hidden;
   background: #f1f5f9;
   cursor: pointer;
@@ -706,69 +693,18 @@ onUnmounted(() => {
 .carousel-stage {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 9;
-  border-radius: 12px;
+  aspect-ratio: 1192 / 340;
+  border-radius: 14px;
   overflow: hidden;
   background: #0f172a;
   border: 1px solid #e2e8f0;
+  box-shadow: 0 12px 30px -8px rgba(37, 99, 235, 0.16);
 }
 
 .slide-frame {
   position: relative;
   width: 100%;
   height: 100%;
-
-  .slide-img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-
-  .slide-caption {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    padding: 36px 20px 36px;
-    background: linear-gradient(180deg, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.72) 100%);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    color: #ffffff;
-  }
-
-  .caption-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-  }
-
-  .caption-sort {
-    padding: 2px 8px;
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.2);
-    backdrop-filter: blur(4px);
-    font-size: 12px;
-    font-weight: 600;
-    flex-shrink: 0;
-  }
-
-  .caption-title {
-    font-size: 16px;
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .caption-counter {
-    font-size: 12px;
-    color: rgba(255, 255, 255, 0.85);
-    flex-shrink: 0;
-  }
 }
 
 .carousel-arrow {
@@ -776,11 +712,11 @@ onUnmounted(() => {
   top: 50%;
   transform: translateY(-50%);
   z-index: 4;
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(15, 23, 42, 0.45);
+  background: rgba(15, 23, 42, 0.42);
   backdrop-filter: blur(6px);
   color: #ffffff;
   display: inline-flex;
@@ -803,37 +739,6 @@ onUnmounted(() => {
   }
 }
 
-.carousel-dots {
-  position: absolute;
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-
-  .dot-btn {
-    width: 7px;
-    height: 7px;
-    padding: 0;
-    border: none;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.45);
-    cursor: pointer;
-    transition: all 0.2s ease;
-
-    &.active {
-      width: 22px;
-      background: #ffffff;
-    }
-
-    &:hover:not(.active) {
-      background: rgba(255, 255, 255, 0.78);
-    }
-  }
-}
-
 .simulator-meta {
   display: flex;
   align-items: center;
@@ -846,6 +751,22 @@ onUnmounted(() => {
   border: 1px solid #e2e8f0;
   font-size: 12px;
 
+  .sim-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .sim-sort {
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #eff6ff;
+    color: #2563eb;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+
   .sim-link {
     display: inline-flex;
     align-items: center;
@@ -855,10 +776,6 @@ onUnmounted(() => {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .sim-tip {
-    color: #94a3b8;
   }
 }
 
@@ -888,13 +805,7 @@ onUnmounted(() => {
   opacity: 0;
 }
 
-@media (max-width: 1120px) {
-  .banner-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 680px) {
+@media (max-width: 900px) {
   .banner-grid {
     grid-template-columns: 1fr;
   }
